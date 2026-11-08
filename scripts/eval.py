@@ -109,6 +109,9 @@ def main() -> None:
         state_dim = int(
             wm_checkpoint.get("state_dim", agent_checkpoint.get("state_dim", 19))
         )
+        if 'state_dim' in env_cfg and int(env_cfg['state_dim']) != state_dim:
+            raise ValueError('Environment state_dim disagrees with checkpoint')
+        env_cfg = dict(env_cfg, state_dim=state_dim)
         action_dim = int(
             wm_checkpoint.get(
                 "action_dim",

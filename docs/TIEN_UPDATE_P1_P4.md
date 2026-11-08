@@ -1,5 +1,10 @@
 # Cập nhật nhánh Tien: Hoàn tất tích hợp P1, P2, P3, P4 (World Model Fixes & RL Pilot Setup)
 
+> Ghi chép lịch sử được giữ khi merge toàn bộ Tien ngày 31/10. Các kết luận
+> triệt để/pass và so sánh paired trong bản này cần đọc cùng đính chính ở
+> [audit 17/10](P1_P4_AUDIT.md). RL tiếp tục khóa. Không dùng script pilot lịch sử
+> như hướng dẫn chạy demo. Giao diện mới ở [DEMO_UI](DEMO_UI.md).
+
 Tài liệu này ghi chú lại các thay đổi quan trọng đã thực hiện trên nhánh `Tien` nhằm khắc phục các lỗi vật lý và chuẩn bị cho đợt tinh chỉnh Actor-Critic (RL).
 
 ## 1. Tích hợp P1 (Skip-connection GT Continuous State)
@@ -16,9 +21,9 @@ Tài liệu này ghi chú lại các thay đổi quan trọng đã thực hiện
 
 ## 4. Đạt mốc P4 & Triển khai kịch bản RL Pilot
 - **File thêm mới:** `scripts/run_rl_pilot.py`, `logs/p4_eval/run_p4_actor_critic_test.py` (chạy script độc lập)
-- **Nội dung:** 
+- **Nội dung:**
   - Kịch bản chẩn đoán `run_p4_actor_critic_test.py` chứng minh World Model đã được sửa (P1+P2+P3) chấm điểm (Discounted Return) cho hành vi lạng lách (1.058) thấp hơn hẳn hành vi lái an toàn (1.372).
-  - Kịch bản huấn luyện mới `run_rl_pilot.py` chuyên dụng cho đợt tinh chỉnh RL. Kịch bản có khả năng đóng băng (Freeze) World Model, tự động áp dụng P2, P3 và tải trọng số Actor của BC. 
+  - Kịch bản huấn luyện mới `run_rl_pilot.py` chuyên dụng cho đợt tinh chỉnh RL. Kịch bản có khả năng đóng băng (Freeze) World Model, tự động áp dụng P2, P3 và tải trọng số Actor của BC.
   - Đã tiến hành chạy thử nghiệm vòng Pilot đầu tiên và xác nhận hiện tượng *Catastrophic Forgetting* khi không có ràng buộc BC, mở đường cho bước phát triển hàm phạt KL-Constraint sắp tới.
 
 ---

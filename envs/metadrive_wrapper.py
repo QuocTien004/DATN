@@ -200,19 +200,23 @@ class MetaDriveImageEnv:
                     else np.zeros((1,), dtype=np.float32)
                 )
 
-            target_dim = int(self.env_cfg.get("state_dim", 23))
+            target_dim = int(self.env_cfg.get("state_dim", 19))
             if target_dim == 23 and state.shape[0] == 19:
                 c4 = self._extract_surrounding_features()
                 state = np.concatenate([state, c4], axis=0).astype(np.float32)
+            if 'state_dim' in self.env_cfg and len(state) != target_dim:
+                raise ValueError('Observation does not match configured state_dim')
 
             return {"image": _to_hwc_uint8(image), "state": state}
 
         # Flat vector observation (camera off)
         flat = np.asarray(obs, dtype=np.float32).reshape(-1)
-        target_dim = int(self.env_cfg.get("state_dim", 23))
+        target_dim = int(self.env_cfg.get("state_dim", 19))
         if target_dim == 23 and flat.shape[0] == 19:
             c4 = self._extract_surrounding_features()
             flat = np.concatenate([flat, c4], axis=0).astype(np.float32)
+        if 'state_dim' in self.env_cfg and len(flat) != target_dim:
+            raise ValueError('Observation does not match configured state_dim')
 
         h = int(self.env_cfg.get("image_height", 84))
         w = int(self.env_cfg.get("image_width", 84))

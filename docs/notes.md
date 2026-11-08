@@ -1,5 +1,13 @@
 # Kiểm thử, tái lập và bàn giao
 
+## Giao diện 31/10/2026
+
+Suite bổ sung các hợp đồng recording/Replay, checksum/ZIP, lịch sử action,
+worker suy luận và callback Gradio. Các test dành riêng cho giao diện cần
+`requirements-ui.txt`; khi chưa cài Gradio, chúng được bỏ qua có giải thích.
+Test code không thay benchmark lái xe. Xem [DEMO_UI](DEMO_UI.md) để chọn
+chế độ CPU/GPU/Colab và chạy preflight camera/model trước khi trình diễn.
+
 ## Chạy tests
 
 ```bash
@@ -9,6 +17,14 @@ python -m unittest discover -s tests -p 'test_continuous_posterior.py' -v
 
 Chạy từ root trong môi trường đủ dependency. Suite hiện nhiều hơn bộ 8 smoke
 tests ban đầu; không lấy số test lịch sử làm số test của HEAD.
+
+Kiểm lại sau tích hợp chọn lọc ngày 17/10/2026, Python 3.10 CPU:
+**137/137 regression tests pass**, gồm10 test mới cho observation23 opt-in,
+shield, action thực thi, reset và provenance của eval. Bao giữ
+readiness guard, mặc định P2 tắt và checkpoint BC bất biến. Các test oracle,
+memory timing/normalization/gradient, strict checkpoint load và guard kiểm
+correctness, không cấp quyền chạy RL. Hướng tiếp quản ở
+[Next Steps](P1_P4_AUDIT.md#hướng-tiếp-theo-sau-audit-1710).
 
 | Nhóm test | Ý nghĩa |
 |---|---|
@@ -22,6 +38,7 @@ tests ban đầu; không lấy số test lịch sử làm số test của HEAD.
 | test_continuous_posterior | Chỉ posterior/embedding đổi, clean-only action gradient |
 | test_separate_replay | Budget riêng từng action/memory, không bù trừ giữa tọa độ, frozen scope |
 | test_control_predictors, test_reward_diagnostics | Heads h/z+c, metric terminal/reward |
+| test_p1_p4_audit | Oracle tường minh, P2 opt-in/gradient/checkpoint, P3 shape/scale, return và guard |
 
 Tên trên tương ứng file `tests/<tên>.py`. Test tensor nhỏ pass không chứng minh
 policy lái tốt. Smoke environment kiểm camera/step/load bằng horizon ngắn;

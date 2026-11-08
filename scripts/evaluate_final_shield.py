@@ -38,7 +38,7 @@ def run_benchmark():
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt_path = "checkpoints/critic_warmup/continuous_seed0_refit_warmup_c19.pt"
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
-    
+
     wm = build_world_model(
         ckpt["wm_cfg"],
         tuple(ckpt["image_shape"]),

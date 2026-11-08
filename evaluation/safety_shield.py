@@ -1,9 +1,8 @@
-"""Safety-Critical Traffic Avoidance Shield and Safe Policy Wrapper.
+"""Experimental traffic controller adapted from Tien, opt-in for evaluation.
 
 Provides an Adaptive Cruise Control (ACC) and Autonomous Emergency Braking (AEB)
-safety shield for MetaDrive agents. This layer operates alongside latent world model
-policies, monitoring the forward ego corridor to prevent collisions with surrounding
-traffic without disrupting lateral steering control.
+safety shield for MetaDrive agents. It uses simulator object information and can
+change both throttle and steering. Its name does not imply a safety guarantee.
 """
 from __future__ import annotations
 
@@ -17,17 +16,26 @@ class AdaptiveTrafficAvoidanceShield:
     def __init__(
         self,
         *,
-        corridor_width: float = 2.4,
         threat_distance: float = 28.0,
-        desired_time_gap: float = 1.2,
         min_gap: float = 5.0,
         max_decel: float = -1.0,
+        corridor_width: float = 2.4,
+        desired_time_gap: float = 1.2,
     ) -> None:
+        # Tien CLI compatibility: these historical options were stored but
+        # never used by its controller. Keep the controller's algorithm intact.
         self.corridor_width = float(corridor_width)
-        self.threat_distance = float(threat_distance)
         self.desired_time_gap = float(desired_time_gap)
+        self.threat_distance = float(threat_distance)
         self.min_gap = float(min_gap)
         self.max_decel = float(max_decel)
+        if (not np.isfinite([self.threat_distance, self.min_gap, self.max_decel]).all()
+                or self.threat_distance <= 0 or self.min_gap <= 0
+                or not -1.0 <= self.max_decel < 0.0):
+            raise ValueError('Invalid experimental shield configuration')
+        self.stuck_counter = 0
+
+    def reset(self) -> None:
         self.stuck_counter = 0
 
     def modulate_action(
@@ -36,7 +44,9 @@ class AdaptiveTrafficAvoidanceShield:
         vehicle: Any,
     ) -> tuple[np.ndarray, dict[str, float]]:
         """Apply longitudinal safety shield with anti-stuck and proactive intersection protection."""
-        action = np.copy(base_action)
+        action = np.array(base_action, dtype=np.float32, copy=True)
+        if action.shape != (2,) or not np.isfinite(action).all() or (np.abs(action) > 1).any():
+            raise ValueError('Shield requires a finite bounded action of shape (2,)')
         diag = {
             "threat_detected": 0.0,
             "min_lead_dist": 999.0,
@@ -171,6 +181,8 @@ class AdaptiveTrafficAvoidanceShield:
         else:
             self.stuck_counter = 0
 
+        diag['throttle_override'] = float(action[1] != base_action[1])
+        diag['steering_override'] = float(action[0] != base_action[0])
         return action, diag
 
 
@@ -196,6 +208,7 @@ class SafeLatentActorPolicy:
     def reset(self) -> None:
         """Delegate reset to the base policy if supported."""
         self.last_shield_diag = {}
+        self.shield.reset()
         reset_fn = getattr(self.base_policy, "reset", None)
         if callable(reset_fn):
             reset_fn()
@@ -233,4 +246,11 @@ class SafeLatentActorPolicy:
 
         action, diag = self.shield.modulate_action(base_action, vehicle)
         self.last_shield_diag = diag
+        # RSSM's next observation must receive the action actually sent to the
+        # environment, including interventions by this controller.
+        record_action = getattr(self.base_policy, 'record_executed_action', None)
+        if callable(record_action):
+            record_action(action)
+        elif getattr(self.base_policy, '_previous_action', None) is not None:
+            raise TypeError('Recurrent shield policy must support record_executed_action')
         return action

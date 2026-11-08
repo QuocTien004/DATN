@@ -5,31 +5,61 @@ theo hướng Dreamer. Đây là implementation riêng, không phải bản tái
 DreamerV3. Input gồm RGB trước 64×64×3 và state 19 chiều; action là
 `[steering, throttle/brake]` trong `[-1,1]`.
 
-## Trạng thái nghiên cứu (Cập nhật 14/10/2026)
+## Giao diện mô phỏng
 
-Dự án đã hoàn tất toàn bộ các bước kiểm định kỹ thuật và thực nghiệm theo kế hoạch bàn giao giữa hai nhánh Tien và Bao (chi tiết tại [Tài liệu kiểm định P1–P4](docs/P1_P4_AUDIT.md)).
+Giao diện Gradio hỗ trợ camera RGB và top-down, điều khiển từng bước,
+sensor/latent/action, dự đoán Reward/Continue và Replay trên CPU. Thiết lập
+nằm ở đầu trang, ảnh và tín hiệu đặt cạnh nhau, bản ghi nằm phía dưới.
 
-### 1. Kết quả thực hiện đúng kế hoạch kiểm định P1–P4:
-1. **P2 Refit Continuous Transition (`exact_action_memory=True`):**
-   - Đóng băng Encoder/Posterior, tối ưu riêng 17 tọa độ liên tục trên 2.000 updates (Seed 0 & Seed 1).
-   - Tỷ số sai số ngang dài hạn (Lateral Hold Ratio $H=15$) giảm từ `2.634` xuống **0.610** (Seed 0) và **0.782** (Seed 1) $\rightarrow$ **VƯỢT QUA GATE** ($< 1.0$).
-2. **Hướng A — Bóc tách hình học & nhảy làn (Lane Jump Breakdown):**
-   - Phân tích 4.733 cửa sổ Test H5: 76,4% cửa sổ di chuyển bình thường đạt Hold Ratio **0.731** (Pass Gate $< 1.0$). 2,8% cửa sổ nhảy làn đạt **0.689** (Pass Gate).
-   - Xác định episode dị thường duy nhất (`test_44205_swerve` - xe kẹt đứng yên) gây nhiễu số học kéo trung bình tổng thể.
-3. **Hướng B — Kiểm chứng xếp hạng hành động (Action Ranking):**
-   - Đánh giá 105 cặp kịch bản tại $t_{30}$: Swerve vs Clean đạt **75.0% - 83.3%** đồng thuận với môi trường thực.
-4. **Kiểm định Failure Head (Nhận diện thất bại thật):**
-   - Đánh giá trên 47 ca kết thúc của Test set: P3 Boundary Head nâng Failure Recall từ **27.66% lên 80.85%** (Out: 81.48%, Crash: 71.43%).
-5. **Kiểm định mạng Critic & Warm-up:**
-   - Phát hiện Critic gốc của BC hoàn toàn bằng 0, Critic 30k chỉ chênh lệch 0.85 điểm so với mức phạt -20.0 (mù rủi ro va chạm).
-   - Thực hiện Critic Warm-up thành công trên buffer hỗn hợp: tạo checkpoint tốt nhất đề tài `continuous_seed0_refit_warmup_c19.pt` (Route **71.78%**, Finish **3/8**, Out **0/8** trên paired benchmark).
-6. **Thực nghiệm Safe RL Pilot (250 updates) & Phát hiện Ảo ảnh Chân trời ngắn ($H=15$):**
-   - Với chân trời tưởng tượng ngắn $H=15$ (1.5 giây), xe không kịp chạm mép đường trong tưởng tượng, gradient kéo Actor đạp lút chân ga 100% (Throttle = 0.953).
-   - Cơ chế Early-Stopping ngắt an toàn tại update 25 sau 83 giây, bảo vệ mô hình khỏi suy thoái.
-7. **Thực nghiệm Long Training 100k bước & Bẫy "Freezing Robot":**
-   - Khi áp dụng phạt va chạm (-20) và phạt chân ga cao (5.0), Actor chuyển sang chiến lược phanh lùi (Throttle $\approx$ -0.41), đứng im tại vạch xuất phát để bảo toàn điểm số (0 crash, 0 out, route 1.54%).
-8. **Quyết định kỹ thuật: DUY TRÌ KHÓA RL (`rl_locked: true`):**
-   - Không train RL online khi chưa có cơ chế neo giá trị dài hạn cho Critic. Sử dụng checkpoint `continuous_seed0_refit_warmup_c19.pt` làm kết quả nòng cốt.
+```bash
+python -m pip install -r requirements-ui.txt
+python scripts/demo_ui.py --replay-only
+```
+
+Máy mô phỏng cần thêm PyTorch và MetaDrive. Xem
+[hướng dẫn demo, checkpoint và ba môi trường](docs/DEMO_UI.md) cùng
+[notebook Colab](notebooks/DATN_Gradio_Demo.ipynb).
+RL vẫn khóa. Tắt Safety Shield ngoài chưa loại quy tắc phanh/chống kẹt tích
+hợp trong Actor c23 của Tien. Thống kê đọc đúng file eval và bộ map tương ứng.
+
+## Trạng thái ngày 17/10/2026
+
+Baseline nghiên cứu đang giữ là Actor học BC, nhận h/z và continuous state c. Các cập nhật Tien được hợp nhất để bảo toàn thực nghiệm và phục vụ demo, kết luận chất lượng vẫn theo [audit](docs/P1_P4_AUDIT.md).
+
+Prior c, tương thích Actor sau sửa posterior và reward/continue chưa đủ gate.
+Code chạy được không có nghĩa model đã hoàn thiện. YAML mặc định vẫn là
+latent-only lịch sử, không tự tạo baseline c.
+Xem [trạng thái và giới hạn](docs/PILOT_REVIEW_20260925.md).
+Pipeline World Model → BC → Actor–Critic và hệ thống đánh giá đã được triển
+khai, kiểm thử. Benchmark BC lịch sử đạt **82,10% route, 14/24 finish** trên
+maps 42000–42011 với hai seed train Actor 0/1, không phải kết quả của YAML
+mặc định hoặc của riêng checkpoint seed0.
+
+Bao đã tích hợp audit P1–P4: P1/P2/P3 có cải thiện cục bộ nhưng chưa qua gate,
+P4 chưa xác minh Critic. P2 mặc định tắt, P1/P3 chỉ diagnostic, readiness guard
+giữ nguyên. Checkpoint RL30k có **30.000 env steps / 750 updates cho mỗi mạng
+Actor và Critic**. Paired cùng map/seed: BC **57,24%, 2/8 finish** → RL30k
+**18,86%, 0/8**. Checkpoint này là evidence suy giảm, không thay BC baseline.
+Các bộ benchmark và eval30k 28,94% được tách ở
+[audit và cách tái lập](docs/P1_P4_AUDIT.md). Log kiểm thử tích hợp gần nhất:
+**137/137 pass**; tests pass không chứng minh policy đã đạt chất lượng.
+
+Audit mới đã đọc checkpoint `continuous_seed0_refit_warmup_c23` và tái tính
+H1/H5/H15 trên 150 episode có checksum. Refit exact-memory hai seed cải thiện
+lateral H15 nhưng **vẫn fail gate**. `c23` là BC với observation/control 23 chiều
+trực tiếp, RSSM chỉ có h/z, không phải continuous prior đã được sửa.
+JSON của Tien ghi 84,46% route, 5/10 finish khi chạy thuần và 98,68%, 10/10
+khi có shield trên maps 10000–10009. Đây là kết quả lưu sẵn của hệ kết hợp,
+chưa tái lập vòng kín hoặc xác nhận tổng quát hóa. Xem
+[audit tuần 12–17/10](docs/P1_P4_AUDIT.md#cập-nhật-17102026--refit-và-checkpoint-c23).
+
+## Hướng tiếp theo (Next Steps)
+
+Refit exact-memory đã có kết quả, chưa cần lặp lại cùng lượt train. Ưu tiên
+giải quyết gate heading/lateral và kiểm lại protocol map/RNG. Hướng dự phòng
+được đề xuất là WM + BC, đánh giá riêng model-state, observed-state và shield.
+Chuyển cách học sang offline không tự khắc phục sai số tưởng tượng. Xem
+[kế hoạch bàn giao cập nhật](docs/P1_P4_AUDIT.md#hướng-tiếp-theo-sau-audit-1710).
 
 ## Bắt đầu
 
@@ -40,7 +70,7 @@ Unit tests không cần checkpoint:
 ```bash
 python -m unittest discover -s tests -q
 ```
-*(Hiện tại toàn bộ 127/127 unit tests đều PASS).*
+Số test và môi trường kiểm chứng xem [nhật ký tests](docs/notes.md).
 
 Data/checkpoint không nằm trong Git. Phải có đúng artifact và metadata,
 không đổi tên hoặc sửa metadata checkpoint cũ để giả làm baseline mới.
@@ -71,8 +101,6 @@ không đổi tên hoặc sửa metadata checkpoint cũ để giả làm baselin
 | `scripts/run_rl_pilot_250.py` | Pilot RL 250 updates có ngắt sớm tự động Early-Stopping |
 | `scripts/run_long_train_experiment.py` | Pipeline huấn luyện dài hạn online/offline |
 | `scripts/plot_training_curves.py` | Vẽ đồ thị đường cong huấn luyện 4 ô |
-| `scripts/make_w7_docx.py` | Xuất file báo cáo Word tiến độ tuần 7 (`BC_TienDo/12-10_18-10(W7).docx`) |
 
 Không commit data, checkpoint, credential hoặc log cá nhân. Giữ output riêng
 cho từng experiment, không ghi đè artifact đối chứng.
-

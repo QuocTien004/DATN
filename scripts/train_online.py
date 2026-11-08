@@ -242,7 +242,7 @@ def main() -> None:
 
             world_model["control_state"] = DecoderStatePredictor(world_model["decoder"].state_head).to(device)
             print(f"[Online] Bound DecoderStatePredictor to world_model['control_state'] (dim={actor_critic.actor.control_state_dim})", flush=True)
-        actor_critic.require_imagination_ready = lambda: None
+        actor_critic.require_imagination_ready()
 
     # ---- Resume from online checkpoint or warm-start -----------------------
     start_env_steps = 0
