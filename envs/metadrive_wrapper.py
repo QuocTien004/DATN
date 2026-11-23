@@ -252,7 +252,10 @@ class MetaDriveImageEnv:
         lane_idx = getattr(vehicle, "lane_index", None)
         is_intersection_approach = False
         if isinstance(lane_idx, tuple) and len(lane_idx) >= 2:
-            is_intersection_approach = "X" in str(lane_idx[0]) or "X" in str(lane_idx[1])
+            is_intersection_approach = any(
+                x in str(lane_idx[0]) or x in str(lane_idx[1])
+                for x in ("X", "T", "O")
+            )
 
         for obj in objs:
             rel = obj.position - ego_pos
@@ -264,13 +267,25 @@ class MetaDriveImageEnv:
             heading_cos = float(np.cos(heading_diff))
             heading_sin = float(np.sin(heading_diff))
             obj_speed_ms = float(getattr(obj, "speed_km_h", 0.0)) / 3.6
+            v_x = obj_speed_ms * heading_cos
             v_y = obj_speed_ms * heading_sin
 
-            # Ignore oncoming traffic in opposing lanes
-            if heading_cos < -0.40 and abs(dy) >= 1.5:
+            # Check 2D CPA collision for converging cross/oncoming traffic at X/T/O intersections
+            cpa_hit = False
+            if is_intersection_approach and 0.5 < dx < 22.0 and abs(dy) < 6.5 and obj_speed_ms > 0.85:
+                rv_x = v_x - max(ego_speed_ms, 2.5)
+                rv_y = v_y
+                rv_sq = rv_x * rv_x + rv_y * rv_y
+                t_cpa = float(np.clip(-(dx * rv_x + dy * rv_y) / max(rv_sq, 1e-3), 0.0, 2.6))
+                dx_cpa = dx + rv_x * t_cpa
+                dy_cpa = dy + rv_y * t_cpa
+                cpa_hit = bool(t_cpa > 0.05 and abs(dx_cpa) < 3.0 and abs(dy_cpa) < 2.0 and dy * v_y < -0.35)
+
+            # Ignore oncoming traffic in opposing lanes unless actively on a 2D collision course at an intersection
+            if heading_cos < -0.40 and abs(dy) >= 1.5 and not cpa_hit:
                 continue
 
-            # 1. Lead vehicle detection in ego lane corridor
+            # 1. Lead vehicle detection in ego lane corridor (exact baseline contract)
             if 0.5 < dx < 50.0:
                 if abs(dy) < 2.15:
                     if dx < lead_dist:
@@ -278,10 +293,10 @@ class MetaDriveImageEnv:
                         lead_obj = obj
                         lead_lat = dy
 
-            # 2. Cross-traffic detection at intersections (only vehicles inside or moving toward ego path)
-            if is_intersection_approach and 1.0 < dx < 22.0 and abs(dy) < 6.0:
-                if abs(dy) < 2.2 or (dy * v_y < -0.2):
-                    dist = np.linalg.norm(rel)
+            # 2. Cross-traffic detection at intersections (only actively moving/converging threats so stopped cars never deadlock)
+            if is_intersection_approach and 1.0 < dx < 22.0 and abs(dy) < 6.0 and obj_speed_ms > 0.65:
+                if (abs(dy) < 2.1 and dx < 12.0) or (dy * v_y < -0.25) or cpa_hit:
+                    dist = float(np.linalg.norm(rel))
                     threat = float(np.clip(1.0 - (dist / 18.0), 0.0, 1.0))
                     if threat > intersection_threat:
                         intersection_threat = threat

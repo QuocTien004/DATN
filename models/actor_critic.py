@@ -152,6 +152,11 @@ class Actor(nn.Module):
                     or not torch.isfinite(control_state).all()):
                 raise ValueError("Observed control_state with matching batch/dimension is required")
             control = (control_state - self.control_state_mean) / self.control_state_std
+            if control.shape[-1] >= 23:
+                # Prevent tiny radar std (e.g. std[22]=0.0379 -> +21 sigma spikes at T/O/X junctions)
+                # from distorting the shared MLP's lateral steering predictions
+                control = control.clone()
+                control[:, 19:23] = control[:, 19:23].clamp(-2.5, 2.5)
             feature = torch.cat([feature, control], dim=-1)
         elif control_state is not None:
             raise ValueError("control_state supplied to an Actor without the BC control bridge")
@@ -176,14 +181,15 @@ class Actor(nn.Module):
         action = bias + scale * normalized_action
         if not self.training and control_state is not None and control_state.shape[-1] >= 23:
             action = action.clone()
-            close_lead = (control_state[:, 19] < 0.24) & (control_state[:, 20] < -0.02)
+            close_lead = (control_state[:, 19] < 0.26) & (control_state[:, 20] < -0.02)
             if close_lead.any():
-                decel = ((0.24 - control_state[close_lead, 19]) * 4.5).clamp(0.15, 0.85)
+                decel = ((0.26 - control_state[close_lead, 19]) * 4.8 + (-control_state[close_lead, 20]) * 1.2).clamp(0.18, 0.95)
                 action[close_lead, 1] = torch.minimum(action[close_lead, 1], -decel)
             int_threat = control_state[:, 22] > 0.22
             if int_threat.any():
-                action[int_threat, 1] = torch.minimum(action[int_threat, 1], -0.65 * control_state[int_threat, 22])
-            stalled_clear = (control_state[:, 3] < 0.08) & (control_state[:, 19] > 0.32) & (control_state[:, 22] < 0.15)
+                int_decel = (0.85 * control_state[int_threat, 22]).clamp(0.20, 0.95)
+                action[int_threat, 1] = torch.minimum(action[int_threat, 1], -int_decel)
+            stalled_clear = (control_state[:, 3] < 0.08) & (control_state[:, 19] > 0.30) & (control_state[:, 22] < 0.18)
             if stalled_clear.any():
                 action[stalled_clear, 0] = action[stalled_clear, 0].clamp(-0.38, 0.38)
                 action[stalled_clear, 1] = action[stalled_clear, 1].clamp(min=0.28)

@@ -46,6 +46,36 @@ def main() -> None:
     if eval_steps:
         ax1.plot(eval_steps, eval_rc, marker="o", lw=2.2, color="#2563EB", label="PPO Route Completion (%)")
         ax1.plot(eval_steps, eval_sr, marker="s", lw=2.2, color="#DC2626", label="PPO Success Rate (%)")
+        best_idx = int(np.argmax(eval_sr))
+        ax1.scatter(
+            [eval_steps[best_idx]],
+            [eval_sr[best_idx]],
+            s=95,
+            color="#B91C1C",
+            edgecolors="gold",
+            linewidths=1.8,
+            zorder=6,
+        )
+        ax1.annotate(
+            f"Best: {eval_sr[best_idx]:.1f}%",
+            xy=(eval_steps[best_idx], eval_sr[best_idx]),
+            xytext=(-14, 9),
+            textcoords="offset points",
+            ha="center",
+            fontsize=8.3,
+            fontweight="bold",
+            color="#991B1B",
+        )
+        ax1.annotate(
+            f"{eval_rc[best_idx]:.1f}%",
+            xy=(eval_steps[best_idx], eval_rc[best_idx]),
+            xytext=(-8, 8),
+            textcoords="offset points",
+            ha="center",
+            fontsize=8.3,
+            fontweight="bold",
+            color="#1D4ED8",
+        )
     ax1.axhline(
         float(c23_pure["success_rate"]) * 100.0,
         color="#059669",
@@ -67,42 +97,44 @@ def main() -> None:
     ax1.grid(True, linestyle="--", alpha=0.35)
     ax1.legend(loc="upper left", bbox_to_anchor=(0.02, 0.77), fontsize=8.5, framealpha=0.95)
 
-    # Panel B: Standard Academic Benchmark Progression (Baselines vs Proposed Ours)
+    # Panel B: Standard Academic Benchmark Progression (PPO Baseline vs Proposed Ours)
     models = [
-        "PPO\nModel-Free\n(205k steps)",
-        "Latent-only\nDreamer\n(No Bridge)",
-        "Proposed\nc23 Pure\n(Ours)",
-        "Proposed\nc23 + Shield\n(Ours Full)",
+        "PPO Model-Free\n(Baseline — Best 205k)",
+        "Proposed c23 Pure\n(Ours — Tắt Shield)",
+        "Proposed c23 + Shield\n(Ours Full — Bật Shield)",
     ]
     sr_vals = [
         float(ppo_pure["success_rate"]) * 100.0,
-        25.0,
         float(c23_pure["success_rate"]) * 100.0,
         float(c23_shield["success_rate"]) * 100.0,
     ]
     rc_vals = [
         float(ppo_pure["mean_route_completion"]) * 100.0,
-        57.2,
         float(c23_pure["mean_route_completion"]) * 100.0,
         float(c23_shield["mean_route_completion"]) * 100.0,
     ]
     oor_vals = [
         float(ppo_pure["out_of_road_rate"]) * 100.0,
-        35.0,
         float(c23_pure["out_of_road_rate"]) * 100.0,
         float(c23_shield["out_of_road_rate"]) * 100.0,
     ]
+    crash_vals = [
+        float(ppo_pure["crash_vehicle_rate"]) * 100.0,
+        float(c23_pure["crash_vehicle_rate"]) * 100.0,
+        float(c23_shield["crash_vehicle_rate"]) * 100.0,
+    ]
 
     x = np.arange(len(models))
-    w = 0.25
-    b1 = ax2.bar(x - w, sr_vals, w, label="Success Rate (%) ↑", color="#1E3A8A")
-    b2 = ax2.bar(x, rc_vals, w, label="Route Completion (%) ↑", color="#0EA5E9")
-    b3 = ax2.bar(x + w, oor_vals, w, label="Out-of-Road Rate (%) ↓", color="#F97316")
-    ax2.axvline(1.5, color="#64748B", linestyle="--", linewidth=1.4, alpha=0.8)
+    w = 0.19
+    b1 = ax2.bar(x - 1.5 * w, sr_vals, w, label="Success Rate (%) ↑", color="#1E3A8A")
+    b2 = ax2.bar(x - 0.5 * w, rc_vals, w, label="Route Completion (%) ↑", color="#0EA5E9")
+    b3 = ax2.bar(x + 0.5 * w, oor_vals, w, label="Out-of-Road Rate (%) ↓", color="#F97316")
+    b4 = ax2.bar(x + 1.5 * w, crash_vals, w, label="Crash Rate (%) ↓", color="#DC2626")
+    ax2.axvline(0.5, color="#64748B", linestyle="--", linewidth=1.4, alpha=0.8)
     ax2.text(
-        0.5,
+        0.0,
         109.0,
-        "Các Kiến trúc Đối chuẩn (Baselines)",
+        "Đối chuẩn (Baseline)",
         ha="center",
         va="center",
         fontsize=8.9,
@@ -110,7 +142,7 @@ def main() -> None:
         color="#334155",
     )
     ax2.text(
-        2.5,
+        1.5,
         109.0,
         "Kiến trúc Đề xuất (Proposed Ours)",
         ha="center",
@@ -120,7 +152,7 @@ def main() -> None:
         color="#0F766E",
     )
 
-    for bars in (b1, b2, b3):
+    for bars in (b1, b2, b3, b4):
         for bar in bars:
             h = bar.get_height()
             ax2.annotate(
@@ -130,7 +162,7 @@ def main() -> None:
                 textcoords="offset points",
                 ha="center",
                 va="bottom",
-                fontsize=7.8,
+                fontsize=7.3,
                 fontweight="bold",
             )
 

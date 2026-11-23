@@ -64,13 +64,16 @@ class AdaptiveTrafficAvoidanceShield:
             max_turn_throttle = max(0.05, 0.35 - (steer_abs - 0.20) * 1.2)
             action[1] = min(float(action[1]), max_turn_throttle)
 
-        # 2. Identify intersection / roundabout / ramp approach zones
+        # 2. Identify intersection / roundabout / T-junction / ramp approach zones
         lane_idx = getattr(vehicle, "lane_index", None)
         is_intersection = False
         if isinstance(lane_idx, tuple) and len(lane_idx) >= 2:
-            is_intersection = any(x in str(lane_idx[0]) or x in str(lane_idx[1]) for x in ("X", "O", "I", "R", "r"))
+            is_intersection = any(
+                x in str(lane_idx[0]) or x in str(lane_idx[1])
+                for x in ("X", "O", "T", "I", "R", "r", "y", "Y")
+            )
 
-        # 3. Obstacle & Cross-Traffic Scanning
+        # 3. Obstacle, Cross-Traffic & Adjacent-Corridor Scanning
         objs = vehicle.lidar.get_surrounding_objects(vehicle) if (hasattr(vehicle, "lidar") and vehicle.lidar is not None) else []
         ego_heading = float(vehicle.heading_theta)
         cos_h = np.cos(ego_heading)
@@ -81,14 +84,16 @@ class AdaptiveTrafficAvoidanceShield:
         threat_obj = None
         threat_is_same_dir = False
         threat_vx = 0.0
+        threat_dy = 0.0
+        threat_speed_ms = 0.0
 
         for obj in objs:
             rel = obj.position - ego_pos
-            # Project into ego coordinate frame: dx = longitudinal forward, dy = lateral side
+            # Project into ego coordinate frame: dx = longitudinal forward, dy = lateral side (+left, -right)
             dx = float(rel[0] * cos_h + rel[1] * sin_h)
             dy = float(-rel[0] * sin_h + rel[1] * cos_h)
 
-            if not (0.5 < dx < self.threat_distance):
+            if not (-1.4 < dx < self.threat_distance):
                 continue
 
             obj_heading = float(getattr(obj, "heading_theta", ego_heading))
@@ -99,33 +104,59 @@ class AdaptiveTrafficAvoidanceShield:
             v_x = obj_speed_ms * heading_cos
             v_y = obj_speed_ms * heading_sin
 
-            # 1. Ignore oncoming vehicles in opposing lanes (prevents sudden phantom braking when passing oncoming cars)
+            # Check 2D Closest Point of Approach (CPA) for converging cross/roundabout/oncoming traffic
+            rv_x = v_x - max(ego_speed_ms, 2.5)
+            rv_y = v_y
+            rv_sq = rv_x * rv_x + rv_y * rv_y
+            t_cpa = float(np.clip(-(dx * rv_x + dy * rv_y) / max(rv_sq, 1e-3), 0.0, 2.6))
+            dx_cpa = dx + rv_x * t_cpa
+            dy_cpa = dy + rv_y * t_cpa
+            cpa_collision = (
+                obj_speed_ms > 0.90
+                and t_cpa > 0.05
+                and abs(dx_cpa) < 3.1
+                and abs(dy_cpa) < 2.1
+                and (dy * v_y < -0.40 or abs(dy) < 2.0)
+            )
+
+            # 1. Ignore oncoming vehicles in opposing lanes UNLESS actively converging into our path at a junction
             if heading_cos < -0.40 and abs(dy) >= 1.55:
-                continue
+                if not (is_intersection and cpa_collision and dx > 0.2):
+                    continue
 
             is_candidate = False
-            # 2. Vehicle directly ahead in ego lane corridor
-            if abs(dy) < 2.25:
+            eff_dist = max(0.6, dx)
+            # 2. Vehicle directly ahead in ego lane corridor (exact superset of baseline 2.25m)
+            if dx > 0.5 and abs(dy) < 2.25:
                 is_candidate = True
-            # 3. Same-direction vehicle in adjacent/merging lane within close proximity or converging
-            elif heading_cos > 0.45:
+            # 3. Same-direction vehicle in adjacent/merging lane within close proximity or converging (exact superset of baseline)
+            elif dx > 0.5 and heading_cos > 0.45:
                 if abs(dy) < 3.5 and dx < 12.5 and (dy * v_y < -0.15 or is_intersection or dx < 7.5):
-                    is_candidate = True
-            # 4. Cross-traffic / roundabout vehicle inside or approaching our path (ignore if moving away)
+                    # If the adjacent vehicle is completely stopped (speed < 0.4) and laterally separated (|dy| >= 2.15),
+                    # do not lock onto it once we have already slowed/waited (stuck_counter > 8)
+                    if not (self.stuck_counter > 8 and obj_speed_ms < 0.45 and abs(dy) >= 2.10):
+                        is_candidate = True
+            # 4. Cross-traffic / roundabout vehicle inside or approaching our path
             else:
-                if is_intersection and abs(dy) < 7.5 and dx < 20.0 and (dy * v_y < 0.15):
-                    is_candidate = True
-                elif abs(dy) < 3.6 and dx < 13.0 and (dy * v_y < -0.20):
+                if is_intersection and abs(dy) < 7.5 and dx < 20.0:
+                    if dx > 0.5 and (dy * v_y < 0.15):
+                        if not (self.stuck_counter > 8 and obj_speed_ms < 0.45 and abs(dy) >= 2.10):
+                            is_candidate = True
+                    elif cpa_collision and dx > -1.2:
+                        is_candidate = True
+                        eff_dist = max(1.0, float(np.hypot(max(0.0, dx), dy)) - 1.2)
+                elif dx > 0.5 and abs(dy) < 3.6 and dx < 13.0 and (dy * v_y < -0.20):
                     is_candidate = True
 
-            if is_candidate and dx < threat_dist:
-                threat_dist = dx
+            if is_candidate and eff_dist < threat_dist:
+                threat_dist = eff_dist
                 threat_obj = obj
                 threat_is_same_dir = bool(heading_cos > 0.45)
                 threat_vx = max(0.0, v_x)
+                threat_dy = dy
+                threat_speed_ms = obj_speed_ms
 
         # Smooth proportional intersection speed governor around ~18.5 km/h (5.1 m/s)
-        # Avoids bang-bang braking oscillation while ensuring safe entry speed into intersections
         if is_intersection:
             int_max_throttle = float(np.clip(0.10 - (ego_speed_ms - 5.1) * 0.30, -0.25, 0.30))
             action[1] = min(float(action[1]), int_max_throttle)
@@ -136,8 +167,6 @@ class AdaptiveTrafficAvoidanceShield:
 
             safe_buffer = self.min_gap
             if threat_is_same_dir:
-                # Smooth Adaptive Cruise Control (ACC) for same-direction vehicles:
-                # Center-to-center distance includes ~4.5m vehicle length, so desired_gap starts at 8.0m (~3.5m bumper gap)
                 desired_gap = (safe_buffer + 3.0) + ego_speed_ms * 0.55
                 target_speed_ms = max(0.0, threat_vx + (threat_dist - desired_gap) * 0.55)
 
@@ -150,7 +179,6 @@ class AdaptiveTrafficAvoidanceShield:
                     action[1] = min(float(action[1]), float(decel))
                     diag["throttle_override"] = 1.0
             else:
-                # Cross-traffic / stationary obstacle stopping profile
                 if threat_dist <= safe_buffer + 1.5:
                     action[1] = self.max_decel
                     diag["throttle_override"] = 1.0
@@ -162,7 +190,7 @@ class AdaptiveTrafficAvoidanceShield:
                         action[1] = min(float(action[1]), float(decel))
                         diag["throttle_override"] = 1.0
 
-        # 4. Continuous Minimum Cruise Speed Floor when road ahead is clear (prevents turn/roundabout hesitation)
+        # 4. Continuous Minimum Cruise Speed Floor & Anti-Gridlock Lateral Bypass
         if (threat_dist > 15.0 or (threat_is_same_dir and threat_dist > 8.5 and threat_vx > 3.5)) and ego_speed_ms < 3.0:
             min_throttle = 0.24 + 0.14 * (1.0 - ego_speed_ms / 3.0)
             if float(action[1]) < min_throttle:
@@ -171,13 +199,40 @@ class AdaptiveTrafficAvoidanceShield:
                     action[0] = float(action[0]) * 0.78
                 diag["throttle_override"] = 1.0
             self.stuck_counter = 0
-        elif ego_speed_ms < 0.5 and threat_dist > 13.5:
+        elif ego_speed_ms < 0.5:
             self.stuck_counter += 1
-            if self.stuck_counter > 5:
+            if threat_dist > 13.5 and self.stuck_counter > 5:
                 action[1] = max(float(action[1]), 0.35)
                 if steer_abs > 0.5:
                     action[0] = float(action[0]) * 0.7
                 diag["throttle_override"] = 1.0
+            elif self.stuck_counter > 16 and threat_obj is not None and threat_speed_ms < 0.40:
+                # Deadlock breaker when blocked by a stationary vehicle/cone for >16 steps:
+                # 1) If the stopped object is laterally clear of our bumper (|dy| >= 1.85m and dist > 4.5m), creep past it
+                if abs(threat_dy) >= 1.85 and threat_dist > 4.5:
+                    action[1] = 0.26
+                    diag["throttle_override"] = 1.0
+                else:
+                    # 2) If a valid adjacent reference lane exists and is clear of the obstacle, steer smoothly into it
+                    nav = getattr(vehicle, "navigation", None)
+                    ref_lanes = getattr(nav, "current_ref_lanes", None) if nav is not None else None
+                    if ref_lanes and len(ref_lanes) > 1:
+                        best_lane = None
+                        best_lat_sep = -1.0
+                        for ln in ref_lanes:
+                            try:
+                                _, obj_lat = ln.local_coordinates(threat_obj.position)
+                                if abs(float(obj_lat)) > best_lat_sep:
+                                    best_lat_sep = abs(float(obj_lat))
+                                    best_lane = ln
+                            except Exception:
+                                pass
+                        if best_lane is not None and best_lat_sep > 1.8:
+                            _, ego_lat = best_lane.local_coordinates(ego_pos)
+                            lane_steer = float(np.clip(-ego_lat * 0.22, -0.35, 0.35))
+                            action[0] = float(np.clip(0.5 * float(action[0]) + lane_steer, -0.55, 0.55))
+                            action[1] = 0.25
+                            diag["throttle_override"] = 1.0
         else:
             self.stuck_counter = 0
 
