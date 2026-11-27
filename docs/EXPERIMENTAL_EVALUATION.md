@@ -48,3 +48,17 @@ Không dùng kết quả có shield để mô tả riêng chất lượng Actor 
 
 Chưa nhập đường `--safe-collect`, regularizer RL hoặc script pilot của Tien.
 Kết quả và giới hạn bằng chứng xem [audit](P1_P4_AUDIT.md).
+
+## Thử giữ hành vi đường thưa khi tinh chỉnh c23
+
+Có thể dùng hai Actor làm mẫu cho cùng một Actor đầu ra. Trên đường thưa, mục tiêu là tái hiện ga/phanh của c23 gốc. Trên đường đông, mục tiêu là tái hiện ga/phanh của c23 đã tinh chỉnh. Phép hồi quy chỉ cập nhật hàng ga/phanh ở lớp cuối. Actor chạy với giao diện c23 hiện tại.
+
+Lệnh sau dựng một checkpoint thử nghiệm từ hai tệp đặc trưng **tập train** đã thu. Các đường dẫn trong lệnh là ví dụ.
+
+```bash
+python scripts/refit_c23_throttle.py --base c23.pt \
+  --easy-train train_easy.npz --hard-train train_hard.npz \
+  --out candidate.pt
+```
+
+Mỗi dòng trong NPZ tương ứng một quan sát thực cùng lịch sử RSSM. `x` là đầu vào lớp cuối của **Actor gốc**. `easy` và `hard` là giá trị ga/phanh của hai Actor ngay sau lớp tuyến tính, trước biến đổi biên và các luật phanh. Hai nhóm đóng góp bằng nhau dù số bước khác nhau. Dành các map riêng để đánh giá vòng kín, so sánh đủ ba checkpoint ở cùng seed, mật độ, horizon và chế độ Shield. Theo dõi số lần về đích, quãng đường, va chạm và văng khỏi đường riêng cho từng mật độ trước khi chọn checkpoint.
