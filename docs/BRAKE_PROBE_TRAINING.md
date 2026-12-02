@@ -35,7 +35,13 @@ python scripts/train_brake_probe.py score --data data/brake_screen --checkpoint 
 
 Cần ít nhất 10 tình huống phanh, 20 cửa sổ âm và 8 cặp. Mức sàng lọc để **thử lái đối chứng** (`trial_pass`) yêu cầu lần lượt ≥40%, ≤15% và ≥70%. Mức chặt hơn (`strict_pass`) là ≥60%, ≤10% và ≥70%. Đây là tiêu chí nội bộ cho thí nghiệm. Nếu thiếu mẫu hoặc trượt mức thử, lưu hai báo cáo, dừng trước bước chạy xe và giữ c23. Không chọn lại ngưỡng trên tập chấm.
 
-Khi bản dùng tín hiệu khoảng cách đạt mức thử trên tập chấm, dùng **map mới thứ ba** để chạy c23 gốc và c23 có hỗ trợ, cùng map, seed, mật độ và renderer.
+Khi bản dùng tín hiệu khoảng cách đạt mức thử trên tập chấm, trước hết kiểm lại map 10103 từng làm mất một lượt về đích. Dùng cùng checkpoint, map, seed, mật độ và renderer cho hai chính sách.
+
+```bash
+python scripts/eval_brake_probe.py --base artifacts/c23.pt --probe checkpoints/brake_cpa.npz --screen-data data/brake_screen --start-seed 10103 --maps 1 --device cuda --out logs/brake_regression
+```
+
+Đọc `groups["0.1"]["pass"]` trong `logs/brake_regression/gate.json`. Nếu đường thưa trượt, dừng ứng viên tại đây. Nếu giữ được đường thưa, dùng **map mới thứ ba** cho đánh giá độc lập. Báo riêng trường hợp đã biết 10103, không gộp vào kết quả map mới.
 
 ```bash
 python scripts/eval_brake_probe.py --base artifacts/c23.pt --probe checkpoints/brake_cpa.npz --screen-data data/brake_screen --start-seed 14000 --maps 8 --device cuda --out logs/brake_paired
@@ -56,3 +62,5 @@ Cùng c23, cùng cách gán nhãn và chọn ngưỡng trên train. Tập chấm
 Chỉ hàng đầu đủ điều kiện thử lái. Bản học từ 16 map bắt được 11/18 lần phanh trên bộ chấm cũ 8300–8305, nhưng khi sang bộ mới chỉ bắt được 8/21. Vì vậy cần giữ riêng một nhóm map mới để chấm mỗi recipe trước khi chuyển sang chạy xe.
 
 Đối chứng vòng kín cho bản 8 map đã chạy trên 10400–10403, mỗi mật độ 4 map với cả hai chính sách. Trên đường thưa, c23 đạt 70,96% route và bản hỗ trợ đạt 70,99%. Trên đường đông, kết quả lần lượt là 70,91% và 70,88%. Cả hai đều về đích 2/4 ở mỗi mật độ, trật đường 2/4 và không va chạm. Bộ hỗ trợ đã đổi lệnh ga ở 72 bước đường thưa và 180 bước đường đông. Kết quả qua điều kiện giữ đường thưa, trượt điều kiện cải thiện đường đông. Lượt 32 map ở trên dành để huấn luyện và kiểm tra một ứng viên mới. C23 vẫn là checkpoint dùng để chạy mặc định.
+
+Kiểm riêng seed 10103 do đã biết lịch sử va chạm ở mật độ cao. Ở mật độ 0,10, c23 về đích với 98,45% route. Bộ hỗ trợ đổi ga 79 bước, va chạm ở 42,98% route. Theo điều kiện dừng, không chạy tiếp mật độ 0,20 trên seed này. Chưa có ứng viên thay thế c23.
