@@ -22,6 +22,10 @@ Máy mô phỏng cần thêm PyTorch và MetaDrive. Xem
 RL vẫn khóa. Tắt Safety Shield ngoài chưa loại quy tắc phanh/chống kẹt tích
 hợp trong Actor c23 của Tien. Thống kê đọc đúng file eval và bộ map tương ứng.
 
+## Thử nghiệm hỗ trợ phanh c23
+
+[Hướng dẫn train trên replay và đánh giá trên map mới](docs/BRAKE_PROBE_TRAINING.md) gồm lệnh thu dữ liệu, fit bộ hỗ trợ và so với c23 ở hai mật độ xe. Quy trình giữ nguyên trọng số c23.
+
 ## Trạng thái ngày 17/10/2026
 
 Baseline nghiên cứu đang giữ là Actor học BC, nhận h/z và continuous state c. Các cập nhật Tien được hợp nhất để bảo toàn thực nghiệm và phục vụ demo, kết luận chất lượng vẫn theo [audit](docs/P1_P4_AUDIT.md).

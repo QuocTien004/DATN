@@ -38,3 +38,5 @@ Giữ để tham khảo, không dùng làm benchmark baseline hiện tại:
 
 Hướng dẫn mở RL cũ đã thay bằng gate hiện hành. Lịch sử sửa code vẫn giữ trong
 Git; tài liệu public không chứa liên kết artifact riêng.
+
+[Train thử bộ hỗ trợ phanh c23](BRAKE_PROBE_TRAINING.md) hướng dẫn thu replay ở hai mật độ xe, học mức giảm ga và chạy đối chứng với c23 trên cùng map.
