@@ -196,10 +196,10 @@ def fit_probe(samples, use_cpa=True):
     return probe
 
 
-def alarm_deadline(step, speed, alarm, until):
+def alarm_deadline(step, speed, alarm, until, hold_steps=5):
     if speed < 8:
         return -1
-    return step + 5 if alarm else until
+    return step + hold_steps if alarm else until
 
 
 def engaged(alarm, speed):

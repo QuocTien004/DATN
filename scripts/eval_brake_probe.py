@@ -19,7 +19,9 @@ from utils.seed import set_seed
 
 
 class PairedPolicy:
-    def __init__(self, base, probe, env):
+    def __init__(self, base, probe, env, hold_steps=5, alarm_delay=0):
+        self.alarm_delay = alarm_delay
+        self.hold_steps = hold_steps
         self.base = base
         self.probe = probe
         self.env = env
@@ -27,6 +29,7 @@ class PairedPolicy:
     def reset(self):
         self.base.reset()
         self.history = deque(maxlen=6)
+        self.pending_alarms = deque([False] * self.alarm_delay)
         self.step = 0
         self.until = -1
         self.trace = []
@@ -47,7 +50,9 @@ class PairedPolicy:
             latent = self.base._latent
             hz = torch.cat([latent["h"].flatten(), latent["z"].flatten()]).cpu().numpy()
             score = float(self.probe.score(x, hz.astype(np.float16).astype(np.float32)[None, :], c)[0])
-            self.until = alarm_deadline(self.step, speed, score >= self.probe.threshold, self.until)
+            self.pending_alarms.append(speed >= 8 and score >= self.probe.threshold)
+            due = self.pending_alarms.popleft()
+            self.until = alarm_deadline(self.step, speed, due, self.until, self.hold_steps)
             active = self.step <= self.until
             if active:
                 action[1] = np.clip(raw_throttle + self.probe.correction, -1, 1)
@@ -89,6 +94,14 @@ def main():
     p.add_argument("--start-seed", required=True, type=int)
     p.add_argument("--maps", required=True, type=int)
     p.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    p.add_argument(
+        "--hold-steps", type=int, choices=(0, 5), default=5,
+        help="Extra steps to keep braking after an alarm (0 for immediate release)",
+    )
+    p.add_argument(
+        "--alarm-delay", type=int, choices=(0, 5), default=0,
+        help="Steps from a warning to applying its correction (5 matches the expert-label horizon)",
+    )
     p.add_argument("--out", required=True, type=Path)
     a = p.parse_args()
     if a.maps < 1 or a.start_seed < 0:
@@ -115,10 +128,15 @@ def main():
         accident_prob=0.0,
         shield=False,
         device=a.device,
+        hold_steps=a.hold_steps,
+        alarm_delay=a.alarm_delay,
     )
     index = a.out / "manifest.json"
     if index.exists():
-        if json.loads(index.read_text()) != manifest:
+        saved = json.loads(index.read_text())
+        saved.setdefault("hold_steps", 5)  # Earlier evaluations always held for five steps.
+        saved.setdefault("alarm_delay", 0)
+        if saved != manifest:
             p.error("Use a new directory for a different evaluation")
     elif any(a.out.iterdir()):
         p.error("Choose an empty output directory")
@@ -146,7 +164,9 @@ def main():
                             accident_prob=0.0,
                         )
                     )
-                    paired = PairedPolicy(policy, probe if mode == "candidate" else None, env)
+                    paired = PairedPolicy(
+                        policy, probe if mode == "candidate" else None, env, a.hold_steps, a.alarm_delay
+                    )
                     tmp = final.with_suffix(".partial")
                     try:
                         evaluate_policy(env, paired, num_episodes=1, start_seed=seed, output_path=tmp)

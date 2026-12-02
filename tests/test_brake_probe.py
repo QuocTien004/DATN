@@ -136,6 +136,30 @@ class BrakeProbeTests(unittest.TestCase):
         p.reset()
         np.testing.assert_allclose(p(dict(state=np.zeros(23))), [0.2, -0.95])
 
+    def test_immediate_release_in_live_policy(self):
+        from unittest.mock import Mock
+
+        ego = SimpleNamespace(speed_km_h=12., heading_theta=0.,
+                              lidar=SimpleNamespace(get_surrounding_objects=lambda _: []))
+        env = SimpleNamespace(_env=SimpleNamespace(agent=ego))
+        for hold, delay, expected in [
+            (0, 0, [0.38, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+            (5, 0, [0.38] * 6 + [0.5]),
+            (0, 5, [0.5] * 5 + [0.38, 0.5]),
+        ]:
+            base = Mock(return_value=np.array([0.1, 0.5], dtype=np.float32))
+            base._latent = {"h": torch.zeros(1), "z": torch.empty(0)}
+            probe = make_probe()
+            probe.score = Mock(side_effect=[np.array([2.])] + [np.array([-2.])] * 6)
+            policy = PairedPolicy(base, probe, env, hold, delay)
+            policy.reset()
+            actions = [policy({"state": np.zeros(23)}) for _ in range(12)]
+            np.testing.assert_allclose([a[1] for a in actions[5:]], expected)
+            for call, action in zip(base.record_executed_action.call_args_list, actions):
+                np.testing.assert_equal(call.args[0], action)
+            policy.reset()
+            self.assertFalse(any(policy.pending_alarms))
+
     def test_paired_gate(self):
         base = dict(finish=3, crash=1, out=0, route=0.75)
         self.assertFalse(passes(base, dict(base, route=0.72), 0.1))

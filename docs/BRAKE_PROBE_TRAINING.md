@@ -64,3 +64,11 @@ Chỉ hàng đầu đủ điều kiện thử lái. Bản học từ 16 map bắ
 Đối chứng vòng kín cho bản 8 map đã chạy trên 10400–10403, mỗi mật độ 4 map với cả hai chính sách. Trên đường thưa, c23 đạt 70,96% route và bản hỗ trợ đạt 70,99%. Trên đường đông, kết quả lần lượt là 70,91% và 70,88%. Cả hai đều về đích 2/4 ở mỗi mật độ, trật đường 2/4 và không va chạm. Bộ hỗ trợ đã đổi lệnh ga ở 72 bước đường thưa và 180 bước đường đông. Kết quả qua điều kiện giữ đường thưa, trượt điều kiện cải thiện đường đông. Lượt 32 map ở trên dành để huấn luyện và kiểm tra một ứng viên mới. C23 vẫn là checkpoint dùng để chạy mặc định.
 
 Kiểm riêng seed 10103 do đã biết lịch sử va chạm ở mật độ cao. Ở mật độ 0,10, c23 về đích với 98,45% route. Bộ hỗ trợ đổi ga 79 bước, va chạm ở 42,98% route. Theo điều kiện dừng, không chạy tiếp mật độ 0,20 trên seed này. Chưa có ứng viên thay thế c23.
+
+### Kiểm riêng thời gian giữ phanh
+
+Khi đánh giá một checkpoint đã fit, có thể thêm `--hold-steps 0` vào lệnh `eval_brake_probe.py` để nhả phần giảm ga ngay ở bước đầu tiên hết cảnh báo. Giá trị mặc định là 5. Giữ nguyên checkpoint, ngưỡng, mức giảm ga, map và seed giữa hai lượt. Chọn hai thư mục `--out` khác nhau. File `manifest.json` ghi thời gian giữ của lượt đánh giá. Tùy chọn này chỉ áp dụng khi chạy xe.
+
+Để kiểm tra riêng việc giảm ga sớm, giữ `--hold-steps 0` ở cả hai lượt rồi so `--alarm-delay 0` với `--alarm-delay 5`. Mức 5 thực thi tín hiệu sau đúng năm bước, bằng khoảng cách từ quan sát đến nhãn phanh khi train. Trong lúc xe chạy, tín hiệu đến hạn chỉ dựa trên cảnh báo đã ghi ở bước trước. Mỗi episode bắt đầu với hàng đợi trống. Mặc định vẫn là `--hold-steps 5 --alarm-delay 0`.
+
+Trên seed 10103 ở mật độ 0,10, checkpoint phụ fit từ 32 map 12000–12031 đạt 41,82% route với cách mặc định, 43,53% khi nhả ngay và 43,78% khi dời lệnh 5 bước rồi nhả ngay. Cả ba đều va chạm. C23 gốc về đích với 98,45% route trong cả ba lượt đối chứng. Kết quả này chỉ áp dụng cho phép kiểm trên seed đã biết.
