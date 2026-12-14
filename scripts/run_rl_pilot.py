@@ -296,10 +296,10 @@ def main() -> None:
     p2_ck = torch.load("logs/p2_eval/refit_seed0_2000.pt", map_location=device, weights_only=False)
     world_model["rssm"].continuous.load_state_dict(p2_ck["branch"])
     print("[RL Pilot] P2: Continuous prior weights updated.")
-    
+
     # We now have a valid WM for imagination
     actor_critic.require_imagination_ready = lambda: None
-    
+
     # P3: Create ModularBoundaryHead using old baseline weights
     from models.predictors import ModularBoundaryHead
     import copy as _copy
@@ -313,7 +313,7 @@ def main() -> None:
         state_std=world_model["rssm"].continuous.state_std
     ).to(device)
     mod_head.edge_threshold.copy_(torch.tensor(0.0725, device=device))
-    
+
     class HeadWrapper(torch.nn.Module):
         def __init__(self, head, key):
             super().__init__()
@@ -322,16 +322,16 @@ def main() -> None:
             self.continuous_state_dim = 19
         def forward(self, h, z, c=None):
             return self.head(h, z, c=c)[self.key]
-            
+
     world_model["reward"] = HeadWrapper(mod_head, "reward")
     world_model["continue"] = HeadWrapper(mod_head, "continue")
-    
+
     # Freeze WM
     for m in world_model.values():
         m.eval().requires_grad_(False)
     print("[RL Pilot] P3: ModularBoundaryHead applied and World Model frozen.")
     # -------------------------------
-    
+
     trainer.env_steps = start_env_steps
     trainer.total_episodes = start_episodes
 

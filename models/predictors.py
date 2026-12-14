@@ -125,11 +125,11 @@ class ModularBoundaryHead(nn.Module):
             base_r = self.reward_hzc(h, z, c=c).squeeze(-1)
         else:
             base_r = self.reward_hzc(h, z).squeeze(-1)
-        
+
         # If boundary violation occurs (or old_hz detects a crash with old_r < 0), ensure negative reward sign
         is_boundary_fail = (boundary_cont_logit <= 0.0).float()
         is_crash_fail = ((old_c_logit <= 0.0) & (old_r < 0.0)).float()
         fail_flag = torch.maximum(is_boundary_fail, is_crash_fail)
         rew_pred = (1.0 - fail_flag) * base_r + fail_flag * torch.minimum(base_r, torch.tensor(-0.6, device=h.device))
-        
+
         return {"reward": rew_pred, "continue": cont_logit}

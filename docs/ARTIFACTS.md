@@ -82,6 +82,8 @@ override nên phải ghi lại để so sánh đúng. WM legacy resume dựng mo
 
 Các khóa opt-in: encoder.control_embedding, rssm.categorical_embed_dim,
 rssm.continuous_state, control_state_predictor, predictors.continuous_state_dim;
+`rssm.continuous_state.exact_action_memory` là ablation P2 mặc định tắt;
+phải lưu flag cùng checkpoint config, không thể suy ra từ weights.
 Actor control_state_dim/source/mean/std, Critic critic_control_state_dim.
 Xem source tương ứng và [kiến trúc](phase_c.md); không có một YAML mặc định
 bao trùm mọi nhánh experimental.
@@ -92,6 +94,11 @@ success/crash bổ sung. Reward head WM là dự đoán reward này, không ph�
 shaping. Không đổi reward config âm thầm khi tái dùng replay/checkpoint.
 
 ## 5. Lưu/resume không mất đối chứng
+
+Checkpoint experimental RL30k đã audit là evidence suy giảm, không phải
+baseline mới hoặc đầu vào được duyệt để resume. Wrapper reward/continue
+chưa tương thích loader WM chuẩn. Giữ BC gốc và không đổi weights/config
+để ép load; xem [audit và kế hoạch bàn giao](P1_P4_AUDIT.md).
 
 Online output root tự thêm `online/`: latest.pt + online_buffer.npz.
 Checkpoint env_steps phải bằng replay checkpoint_step. Numbered checkpoint chỉ
