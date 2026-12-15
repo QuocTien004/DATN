@@ -4,7 +4,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .continuous_state import ContinuousState
+from models.experimental.continuous_state import ContinuousState
 
 
 def _cat_state_action(z: torch.Tensor, action: torch.Tensor) -> torch.Tensor:

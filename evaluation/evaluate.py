@@ -11,8 +11,8 @@ from envs.metadrive_wrapper import MetaDriveImageEnv
 from evaluation.metrics import aggregate_episode_metrics, compute_episode_metrics
 from evaluation.safety_shield import AdaptiveTrafficAvoidanceShield, SafeLatentActorPolicy
 from models.actor_critic import ActorCritic
-from models.control_state import with_predicted_control
-from models.continuous_state import with_continuous_control
+from models.experimental.control_state import with_predicted_control
+from models.experimental.continuous_state import with_continuous_control
 from evaluation.safety_shield import AdaptiveTrafficAvoidanceShield, SafeLatentActorPolicy
 
 

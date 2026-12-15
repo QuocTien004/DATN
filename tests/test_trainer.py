@@ -9,7 +9,7 @@ import torch
 
 from models.actor_critic import ActorCritic
 from models.world_model import build_world_model
-from training.trainer import Trainer
+from training.baselines.trainer import Trainer
 from utils.checkpoint import load_checkpoint
 from utils.logger import Logger
 from utils.replay_buffer import ReplayBuffer, Transition

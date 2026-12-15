@@ -183,8 +183,8 @@ def build_app(controller=None):
 
             with gr.Tab('Thống kê & đối chứng',id='statistics'):
                 gr.Markdown('### Offline và Safety Shield\nThống kê tính từ từng episode trong JSON. Tắt shield chỉ tắt lớp bên ngoài, Actor c23 vẫn có quy tắc điều khiển tích hợp.')
-                default_a=ROOT/'evaluation/baseline_c23_pure.json'
-                default_b=ROOT/'evaluation/baseline_c23_shield.json'
+                default_a=ROOT/'evaluation/results/baseline_c23_pure.json'
+                default_b=ROOT/'evaluation/results/baseline_c23_shield.json'
                 comparison=[]; comparison_note='Chọn hai file eval để tính.'
                 if default_a.is_file() and default_b.is_file():
                     comparison,comparison_note=compare_evaluations(default_a,default_b)

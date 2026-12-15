@@ -4,8 +4,8 @@ import unittest
 import numpy as np
 import torch
 
-from models.ppo_agent import PPOAgent, PPOPolicyAdapter
-from training.ppo_trainer import PPORolloutBuffer
+from models.baselines.ppo_agent import PPOAgent, PPOPolicyAdapter
+from training.baselines.ppo_trainer import PPORolloutBuffer
 
 
 class TestPPOBaseline(unittest.TestCase):

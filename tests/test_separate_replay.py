@@ -4,7 +4,7 @@ from unittest.mock import patch
 import torch
 from models.actor_critic import Actor
 from models.world_model import build_world_model
-from training.continuous_posterior import separate_replay_constraints, train_continuous_posterior_step
+from training.experimental.continuous_posterior import separate_replay_constraints, train_continuous_posterior_step
 
 
 class SeparateReplayTests(unittest.TestCase):
@@ -32,7 +32,7 @@ class SeparateReplayTests(unittest.TestCase):
 
     def test_formula_no_cross_axis_compensation(self):
         # Steering violates its budget; perfect throttle cannot cancel it.
-        with patch('training.continuous_posterior.frozen_actor_replay_mse',return_value=torch.tensor([2.,0.])):
+        with patch('training.experimental.continuous_posterior.frozen_actor_replay_mse',return_value=torch.tensor([2.,0.])):
             self.target = self.pred.detach().clone()
             loss, metrics = self.loss([1.,1.,1.,1.])
             self.assertEqual(float(loss),1.)

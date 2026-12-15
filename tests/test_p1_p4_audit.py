@@ -4,11 +4,11 @@ import unittest
 
 import torch
 
-from evaluation.p1_p4_diagnostics import oracle_start, boundary_predictions, discounted_reward_return,frozen_policy_for_audit
-from models.continuous_state import ContinuousState
+from evaluation.experimental.p1_p4_diagnostics import oracle_start, boundary_predictions, discounted_reward_return,frozen_policy_for_audit
+from models.experimental.continuous_state import ContinuousState
 from models.actor_critic import ActorCritic
 from models.world_model import build_world_model,load_world_model_state
-from scripts.audit_p1_p4 import sample_starts, episode,verify_collection_provenance,run,sha
+from scripts.experiments.legacy_p1_p4.audit_p1_p4 import sample_starts, episode,verify_collection_provenance,run,sha
 from argparse import Namespace
 import json
 import numpy as np

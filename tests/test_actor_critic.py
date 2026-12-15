@@ -10,7 +10,7 @@ from models.actor_critic import ActorCritic
 from models.encoder import Encoder
 from models.predictors import ContinuePredictor, RewardPredictor
 from models.rssm import RSSM
-from training.train_agent import (
+from training.baselines.train_agent import (
     imagine_rollout,
     lambda_return,
     posterior_start_states,

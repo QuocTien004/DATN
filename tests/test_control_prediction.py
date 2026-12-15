@@ -5,11 +5,11 @@ from unittest.mock import patch
 import numpy as np
 import torch
 
-from models.control_state import ControlStatePredictor, with_predicted_control
+from models.experimental.control_state import ControlStatePredictor, with_predicted_control
 from models.world_model import build_world_model, load_world_model_state
 from models.actor_critic import ActorCritic
-from training.control_state import valid_prediction_starts, predict_control_sequence
-from training.train_agent import imagine_rollout, freeze_parameters
+from training.experimental.control_state import valid_prediction_starts, predict_control_sequence
+from training.baselines.train_agent import imagine_rollout, freeze_parameters
 from evaluation.evaluate import LatentActorPolicy
 from training.imitation import train_imitation_step
 from training.train_world_model import train_world_model_step

@@ -24,6 +24,19 @@ def merge_configs(*configs: dict[str, Any]) -> dict[str, Any]:
     return merged
 
 
+_REPO_CONFIGS = Path(__file__).resolve().parents[1] / "configs"
+
+
+def _resolve_companion_config(base_dir: Path, filename: str) -> Path:
+    candidate = base_dir / filename
+    if candidate.is_file():
+        return candidate
+    fallback = _REPO_CONFIGS / filename
+    if fallback.is_file():
+        return fallback
+    return candidate
+
+
 def load_experiment_configs(
     train_cfg_path: str | Path,
     env_cfg_path: str | Path | None = None,
@@ -38,8 +51,8 @@ def load_experiment_configs(
     """
     root = Path(train_cfg_path).resolve().parent
     train = load_config(train_cfg_path)
-    env_path = env_cfg_path or root / "env_metadrive.yaml"
-    wm_path = wm_cfg_path or root / "world_model.yaml"
+    env_path = env_cfg_path or _resolve_companion_config(root, "env_metadrive.yaml")
+    wm_path = wm_cfg_path or _resolve_companion_config(root, "world_model.yaml")
     return {
         "train": train,
         "env": load_config(env_path),

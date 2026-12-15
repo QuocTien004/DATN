@@ -10,7 +10,7 @@ import torch
 from models.actor_critic import ActorCritic
 from models.world_model import build_world_model
 from training.imitation import train_imitation_step
-from training.train_agent import posterior_start_states
+from training.baselines.train_agent import posterior_start_states
 from utils.demonstrations import require_expert_manifest, write_collection_manifest, bounded_expert_action
 
 

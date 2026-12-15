@@ -9,7 +9,7 @@ from .decoder import Decoder
 from .encoder import Encoder
 from .predictors import ContinuePredictor, RewardPredictor
 from .rssm import RSSM
-from .control_state import ControlStatePredictor
+from models.experimental.control_state import ControlStatePredictor
 
 
 def build_world_model(

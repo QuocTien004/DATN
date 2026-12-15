@@ -8,9 +8,9 @@ import torch
 from models.rssm import RSSM
 from models.world_model import build_world_model, load_world_model_state
 from models.actor_critic import ActorCritic
-from models.continuous_state import ContinuousState
-from training.continuous_state import continuous_rollout, continuous_prediction_loss
-from training.train_agent import posterior_start_states, imagine_rollout, freeze_parameters, train_actor_critic_step
+from models.experimental.continuous_state import ContinuousState
+from training.experimental.continuous_state import continuous_rollout, continuous_prediction_loss
+from training.baselines.train_agent import posterior_start_states, imagine_rollout, freeze_parameters, train_actor_critic_step
 from training.imitation import train_imitation_step
 from training.train_world_model import train_world_model_step
 from evaluation.evaluate import LatentActorPolicy

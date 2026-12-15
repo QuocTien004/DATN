@@ -7,9 +7,9 @@ import unittest
 import numpy as np
 import torch
 
-from scripts.collect_brake_replay import closest_approach
-from scripts.eval_brake_probe import PairedPolicy, passes
-from training.brake_probe import BrakeProbe, engaged, metrics, observations, replay_index, sample_times
+from scripts.experiments.brake_probe.collect_brake_replay import closest_approach
+from scripts.experiments.brake_probe.eval_brake_probe import PairedPolicy, passes
+from training.experimental.brake_probe import BrakeProbe, engaged, metrics, observations, replay_index, sample_times
 
 
 def make_probe():

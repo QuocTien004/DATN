@@ -32,4 +32,4 @@ def validate_replay_step(checkpoint: dict[str, Any], buffer_step: int | None) ->
 
 def require_current_contract(checkpoint: dict[str, Any]) -> None:
     if checkpoint.get("transition_contract") != 2:
-        raise ValueError("Legacy WM uses misaligned transition targets. Evaluate it with scripts/eval.py; pretrain a new WM before retraining/resuming with this code.")
+        raise ValueError("Legacy WM uses misaligned transition targets. Evaluate it with scripts/c23_pipeline/04_evaluate_c23.py; pretrain a new WM before retraining/resuming with this code.")

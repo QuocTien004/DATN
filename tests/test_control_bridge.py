@@ -12,9 +12,9 @@ from evaluation.evaluate import LatentActorPolicy
 from models.actor_critic import ActorCritic
 from models.world_model import build_world_model
 from training.imitation import train_imitation_step
-from training.train_agent import posterior_start_states, imagine_rollout, train_actor_critic_step
-from training.trainer import Trainer
-from training.online_trainer import OnlineTrainer
+from training.baselines.train_agent import posterior_start_states, imagine_rollout, train_actor_critic_step
+from training.baselines.trainer import Trainer
+from training.baselines.online_trainer import OnlineTrainer
 
 
 class ControlBridgeTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class ControlBridgeTests(unittest.TestCase):
     def test_subsample_preserves_control_alignment(self):
         full = posterior_start_states(self.batch, self.wm, deterministic=True, include_control=True)
         order = torch.arange(7, -1, -1)
-        with patch("training.train_agent.torch.randperm", return_value=order):
+        with patch("training.posterior.torch.randperm", return_value=order):
             few = posterior_start_states(self.batch, self.wm, deterministic=True, include_control=True, max_states=3)
         for key in full:
             torch.testing.assert_close(few[key], full[key][order[:3]])

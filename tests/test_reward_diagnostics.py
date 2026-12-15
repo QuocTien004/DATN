@@ -1,6 +1,6 @@
 import unittest
 import numpy as np
-from training.reward_diagnostics import horizon_pairs,reward_terminal_metrics,reward_terminal_gate
+from training.experimental.reward_diagnostics import horizon_pairs,reward_terminal_metrics,reward_terminal_gate
 
 
 class RewardDiagnosticTests(unittest.TestCase):

@@ -1,0 +1,49 @@
+# Cấu hình chuẩn Giai đoạn 3 của mô hình đề xuất c23:
+# Đóng băng World Model 23D -> Ghép Cầu nối Điều khiển Z-score 23 chiều (c23) ->
+# Pha 3A: Critic Warm-up (symlog discounted return) -> Pha 3B: Critic-Guided Actor (AWAC-style)
+
+experiment_name: c23_offline_actor_critic
+seed: 0
+device: cuda
+
+paths:
+  wm_checkpoint: checkpoints/wm_23d/world_model/latest.pt
+  expert_buffer: data/replay_buffer/expert_23d.npz
+  out_checkpoint: checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt
+  log_dir: logs/c23_offline_ac
+
+buffer:
+  sequence_length: 32
+  term_ratio: 0.25          # 25% chuỗi có chứa sự kiện kết thúc/va chạm để Critic học ranh giới nguy hiểm
+
+actor_critic:
+  actor_hidden: [512, 512]
+  critic_hidden: [512, 512]
+  action_low: -1.0
+  action_high: 1.0
+  init_std: 0.3
+  min_std: 0.1
+  max_std: 0.5
+  mean_transform: tanh
+  std_transform: sigmoid
+  entropy_mode: squashed
+  gamma: 0.997
+  lambda: 0.95
+  grad_clip: 10.0
+  # Cấu hình Cầu nối Điều khiển 23 chiều (c23 Control State Bridge)
+  control_state_dim: 23
+  critic_control_state_dim: 23
+  control_state_source: observed
+
+stage3_training:
+  # Pha 3A: Hiệu chuẩn hàm giá trị Critic V_psi(h_t, z_t, c_tilde_t) trên symlog(G_t)
+  critic_warmup_updates: 1000
+  critic_lr: 3.0e-4
+  # Pha 3B: Huấn luyện Actor pi_phi(a_t | h_t, z_t, c_tilde_t) có trọng số lợi thế từ Critic
+  actor_updates: 2000
+  actor_lr: 3.0e-4
+  batch_size: 8
+  burn_in: 5                # Bỏ 5 bước đầu mỗi đoạn cắt để GRU h_t hội tụ ngữ cảnh lịch sử
+  posterior_mode: alternating
+  critic_guided: true
+  critic_temp: 2.0          # Nhiệt độ beta trong w_t = exp((symlog(G_t) - V_psi(s_t)) / beta)

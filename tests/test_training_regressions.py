@@ -15,12 +15,12 @@ from models.actor_critic import ActorCritic
 from models.rssm import RSSM
 from models.world_model import build_world_model
 from training.batches import replay_batch_to_torch
-from training.online_trainer import OnlineTrainer
+from training.baselines.online_trainer import OnlineTrainer
 from training.train_world_model import train_world_model_step
-from training.train_agent import symexp
+from training.baselines.train_agent import symexp
 from utils.online_state import resolve_replay_path, validate_replay_step, require_current_contract
 from utils.replay_buffer import ReplayBuffer, Transition
-from scripts.setup_colab_egl import select_gl_package
+from scripts.tools.setup_colab_egl import select_gl_package
 
 
 def transition(value: int, *, done: bool = False, terminated: bool = False) -> Transition:
@@ -120,7 +120,7 @@ class TrainingRegressionTests(unittest.TestCase):
             trainer._episode_length = 999
             trainer._make_policy = lambda **kwargs: Policy()
             trainer._refresh_policy = lambda: None
-            with patch('training.online_trainer.make_env', side_effect=lambda cfg: Env()):
+            with patch('training.baselines.online_trainer.make_env', side_effect=lambda cfg: Env()):
                 metrics = trainer.evaluate(2, start_seed=10000)
             saved = json.loads((Path(directory)/'eval_step_000250.json').read_text())
             self.assertEqual(saved['horizon'], 2)

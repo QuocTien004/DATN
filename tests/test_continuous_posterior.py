@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 import torch
 from models.world_model import build_world_model
-from training.continuous_posterior import control_posterior, posterior_replay_loss, train_continuous_posterior_step, frozen_actor_replay_loss
+from training.experimental.continuous_posterior import control_posterior, posterior_replay_loss, train_continuous_posterior_step, frozen_actor_replay_loss
 from models.actor_critic import Actor
 
 

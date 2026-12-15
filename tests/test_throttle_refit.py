@@ -4,7 +4,7 @@ import numpy as np
 import torch
 
 from models.actor_critic import Actor
-from scripts.refit_c23_throttle import apply_delta, evaluate_delta, fit_delta
+from scripts.experiments.brake_probe.refit_c23_throttle import apply_delta, evaluate_delta, fit_delta
 
 
 class ThrottleRetentionTests(unittest.TestCase):

@@ -1,210 +1,169 @@
-# Setup và workflow có thể tái lập
+# Hướng dẫn Quy trình Huấn luyện, Đánh giá và Đối chứng (AI Pipeline Guide)
 
-Cập nhật 09/10/2026. **Không mở RL hiện tại.** Các lệnh train dưới đây là smoke
-WM legacy hoặc BC có điều kiện, không phải recipe đã đạt chất lượng lái.
-Chạy từ root repo; các đường dẫn output là ví dụ tương đối, chọn thư mục mới.
+Tài liệu này trình bày chi tiết từng bước cài đặt môi trường, huấn luyện mô hình chính **`c23`** theo chuẩn quy trình kỹ thuật AI 5 bước (`scripts/c23_pipeline/`), cũng như cách chạy các mô hình đối chứng (`scripts/baselines/`) và thử nghiệm mở rộng (`scripts/experiments/`).
 
-## 1. Python và dependency
+---
 
-Dùng Python 3.10, MetaDrive 0.4.3, NumPy 1.x. Bộ dependency đã dùng kiểm thử:
-Python 3.10, Torch 2.11.0, NumPy 1.26.4. GPU không bắt buộc cho unit tests.
-Không giả định Python của notebook chính là Python của venv.
+## 1. Cài đặt Môi trường (Python 3.10)
 
-Linux/macOS (cần có Python 3.10 trước):
+Khuyến nghị sử dụng **Python 3.10**, PyTorch (CPU hoặc CUDA) và MetaDrive 0.4.3.
 
-```bash
-python3.10 -m venv .venv
-source .venv/bin/activate
-```
-
-Windows PowerShell:
-
+### Trên Windows (PowerShell)
 ```powershell
-py -3.10 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+py -3.10 -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install -r requirements-ui.txt
 ```
 
-Cài bản CPU trên nền tảng có wheel tương ứng:
-
-```bash
-python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
-python -m pip install -r requirements.txt
-python -c "import sys, torch, numpy; print(sys.version); print(torch.__version__, numpy.__version__); print(torch.cuda.is_available())"
+### Kiểm tra toàn bộ 176 Unit Tests trước khi chạy
+```powershell
 python -m unittest discover -s tests -v
 ```
 
-Nếu dùng CUDA, thay lệnh cài Torch bằng wheel tương thích nền tảng/driver,
-không cài hai bản Torch vào cùng venv. Ví dụ wheel đã dùng cho kiểm thử:
+> **Lưu ý cho Linux / Google Colab không màn hình (headless):** Có thể cài đặt thư viện OpenGL/EGL khớp driver bằng `python scripts/tools/setup_colab_egl.py --output .tools/nvidia_gl` hoặc bọc lệnh chạy môi trường với `xvfb-run -a`.
 
-```bash
-python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+---
+
+## 2. Quy trình Chính 5 Bước của Mô hình Đề xuất `c23` (`scripts/c23_pipeline/`)
+
+Mô hình chính **`c23`** tuân theo quy trình học biểu diễn tách biệt gồm 5 bước tuần tự:
+
+```text
+[01_collect_data.py] ──► [02_train_world_model.py] ──► [03_train_actor_critic_c23.py] ──► [04_evaluate_c23.py] ──► [05_demo_3d_metadrive.py]
+ (bootstrap_23d.npz       (Encoder + RSSM + 4 Heads      (WM đóng băng + Cầu nối c23        (20 bản đồ kiểm thử      (Mô phỏng trực quan 3D
+  & expert_23d.npz)        -> wm_23d/latest.pt)           Critic Warmup + Guided Actor)      seeds 10000..10019)      & Gradio Web UI)
 ```
 
-Đối chiếu [PyTorch installation](https://pytorch.org/get-started/locally/) khi nền
-tảng khác. `requirements.txt` không pin toàn bộ dependency bắc cầu; lưu
-`python -m pip freeze` cùng run để tái lập. Comment CUDA trong requirements là
-ví dụ cũ, không phải cam kết driver phù hợp. Không cần torchvision/torchaudio
-cho các model trong repo.
+### Bước 01: Thu thập Dữ liệu Đa phương thức 23 Chiều (`01_collect_data.py`)
 
-Colab: tạo venv Python 3.10 riêng nếu kernel dùng phiên bản khác. Có thể dùng
-`uv venv --python 3.10 .venv` rồi gọi trực tiếp `.venv/bin/python`;
-kích hoạt venv trong một shell cell không đổi Python kernel ở cell khác.
-Không để artifact duy nhất trên ổ tạm của runtime.
-
-## 2. Camera/headless
-
-Collect và eval cần MetaDrive render được ảnh, kể cả `use_render: false`.
-Trên Linux headless, cài Xvfb/xauth theo môi trường rồi thêm `xvfb-run -a`
-trước command dùng environment. Không dùng Xvfb trên Windows.
-
-Linux/Colab có NVIDIA EGL có thể dùng helper:
-
+Kiểm tra nhanh kích thước quan sát (`image=(64,64,3) uint8`, `state=(23,) float32`, `action=(2,)`):
 ```bash
-python scripts/setup_colab_egl.py --output .tools/nvidia_gl
+python scripts/c23_pipeline/01_collect_data.py --config configs/train.yaml --env-config configs/env_metadrive.yaml --dry-run
 ```
 
-Script tải/giải nén userspace OpenGL **khớp driver**, không thay kernel driver.
-Copy các export được in vào cùng shell với collect/eval, rồi bỏ xvfb-run.
-Nếu không tìm thấy package khớp, dừng setup EGL và dùng backend có sẵn.
-CUDA khả dụng không đồng nghĩa camera render trên GPU.
-Giữ renderer cố định giữa đối chứng; khác pixel có thể gây khác trajectory.
+Thu thập **2 tập dữ liệu riêng biệt** đúng vai trò kỹ thuật:
+1. **Tập huấn luyện World Model (`mixed_expert` — 80% chuyên gia + 20% ngẫu nhiên & nhiễu lái):** giúp RSSM và các đầu dự báo `Reward/Continue` nhìn thấy cả quỹ đạo lái chuẩn lẫn các tình huống lệch làn, va chạm:
+   ```bash
+   python scripts/c23_pipeline/01_collect_data.py \
+       --config configs/train.yaml \
+       --env-config configs/env_metadrive.yaml \
+       --policy mixed_expert \
+       --steps 20000 \
+       --out data/replay_buffer/bootstrap_23d.npz
+   ```
+2. **Tập huấn luyện Actor-Critic (`pure_expert` — 100% chuyên gia tất định):** đảm bảo nhãn hành động mẫu không bị nhiễm nhiễu ngẫu nhiên:
+   ```bash
+   python scripts/c23_pipeline/01_collect_data.py \
+       --config configs/train.yaml \
+       --env-config configs/env_metadrive.yaml \
+       --policy pure_expert \
+       --steps 25000 \
+       --out data/replay_buffer/expert_23d.npz
+   ```
 
-## 3. Kiểm CLI, quan sát và collect
-
-Các lệnh help không cần data/checkpoint:
-
+*(Tùy chọn)* Xem trước ảnh `64×64` và vector cảm biến đã thu:
 ```bash
-python scripts/collect_bootstrap.py --help
-python scripts/train_world_model.py --help
-python scripts/train_imitation.py --help
-python scripts/eval.py --help
+python scripts/tools/preview_data.py --buffer data/replay_buffer/expert_23d.npz --num-samples 8 --out-dir data/raw_rollouts/preview_23d
 ```
 
-Reset một lần để kiểm camera và shape:
+### Bước 02: Huấn luyện Khối World Model Đa phương thức (`02_train_world_model.py`)
+
+Huấn luyện đồng thời `Dual-Branch Encoder`, `DreamerV3 RSSM` (`h_t` `512-D`, `z_t` `32×32 = 1024-D`), `Image Decoder`, `State Head 23D`, `Reward Head` và `Continue Head` với cơ chế lấy mẫu cân bằng sự kiện tai nạn (`term_ratio = 0.25`) và trọng số phạt bất đối xứng (`negative_reward_weight = 5.0`, `terminal_weight = 15.0`):
 
 ```bash
-python scripts/collect_bootstrap.py --config configs/train.yaml --dry-run
+python scripts/c23_pipeline/02_train_world_model.py \
+    --config configs/train.yaml \
+    --env-config configs/env_metadrive.yaml \
+    --wm-config configs/world_model.yaml \
+    --buffer data/replay_buffer/bootstrap_23d.npz \
+    --ckpt-dir checkpoints/wm_23d \
+    --log-dir logs/wm_23d \
+    --updates 5000 \
+    --batch-size 8 \
+    --seq-len 32 \
+    --device cuda
 ```
+Kết quả sinh ra checkpoint World Model tại `checkpoints/wm_23d/world_model/latest.pt`.
 
-Expected image `(64,64,3) uint8`, state `(19,) float32`, action `(2,)`.
-Nếu shape khác, kiểm env config trước khi collect.
+### Bước 03: Huấn luyện Ngoại tuyến Critic Warm-up & Critic-Guided Actor + Cầu nối `c23` (`03_train_actor_critic_c23.py`)
 
-Smoke pure expert 256 bước (đủ thử pipeline, **không đủ học lái**):
+Đóng băng 100% trọng số World Model, tính thống kê chuẩn hóa Z-score `(μ_c, σ_c)` cho cầu nối `23-D`, sau đó chạy nối tiếp **Pha 3A (1.000 bước Critic Warm-up)** và **Pha 3B (2.000 bước Critic-Guided Actor)**:
 
 ```bash
-python scripts/collect_bootstrap.py --config configs/train.yaml --env-config configs/env_metadrive.yaml --policy pure_expert --steps 256 --out data/replay_buffer/expert_smoke.npz
-python scripts/preview_data.py --buffer data/replay_buffer/expert_smoke.npz --num-samples 4 --out-dir data/raw_rollouts/expert_smoke
+python scripts/c23_pipeline/03_train_actor_critic_c23.py \
+    --config configs/c23_offline_ac.yaml \
+    --wm-checkpoint checkpoints/wm_23d/world_model/latest.pt \
+    --expert-buffer data/replay_buffer/expert_23d.npz \
+    --out-checkpoint checkpoints/critic_warmup/c23_retrained.pt \
+    --device cuda
 ```
 
-Pure expert deterministic, clip action về [-1,1], không noise/random fallback;
-collector tạo `expert_smoke.manifest.json` chứa checksum và env config.
-Mixed expert dùng 80% expert +20% random và steering noise; chỉ dùng làm WM
-bootstrap, **không dùng làm nhãn BC**. Không đổi nhãn manifest để vượt validation.
+> **Bảo toàn hiện vật gốc:** Checkpoint chuẩn đang dùng trong báo cáo là `checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt`. Khi chạy huấn luyện lại, luôn đặt tên file mới ở `--out-checkpoint` để đối chứng độc lập.
 
-Để collect dataset nghiên cứu, chốt maps/seeds, traffic, reward, số bước trước;
-sao chép các YAML vào cùng một thư mục cấu hình run hoặc truyền rõ
-`--env-config`/`--wm-config`. CLI collect không có `--seed`: sửa seed trong
-bản train config riêng. Data/training map phải tách eval maps.
+### Bước 04: Đánh giá Vòng kín trên Tập Bản đồ Kiểm thử (`04_evaluate_c23.py`)
 
-## 4. Smoke WM legacy, không phải continuous c
+Đánh giá trên 20 bản đồ hold-out chưa từng xuất hiện trong tập huấn luyện (`seeds 10000–10019`, trong khi tập train dùng `seeds 0–99`):
 
 ```bash
-python scripts/train_world_model.py --config configs/train.yaml --env-config configs/env_metadrive.yaml --wm-config configs/world_model.yaml --device cpu --updates 1 --batch-size 1 --seq-len 8 --buffer data/replay_buffer/expert_smoke.npz --ckpt-dir checkpoints/wm_smoke --log-dir logs/wm_smoke
+# 4a. Bản c23 thuần mạng nơ-ron (không bật Safety Shield ngoài):
+python scripts/c23_pipeline/04_evaluate_c23.py \
+    --checkpoint checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt \
+    --episodes 20 --start-seed 10000 --device cuda \
+    --output logs/eval_c23_pure.json
+
+# 4b. Bản c23 kết hợp Khiên an toàn thích nghi (Adaptive Safety Shield):
+python scripts/c23_pipeline/04_evaluate_c23.py \
+    --checkpoint checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt \
+    --safety-shield --episodes 20 --start-seed 10000 --device cuda \
+    --output logs/eval_c23_shield.json
 ```
 
-Output: `checkpoints/wm_smoke/world_model/latest.pt`. Script tự thêm
-`world_model/`; không truyền dư suffix. Checkpoint ghi contract 2, model
-weights, optimizer, wm_cfg/env_cfg và dimensions. Một update chỉ kiểm tích hợp.
-
-Resume đúng WM legacy, đúng config và replay:
+### Bước 05: Trực quan hóa Mô phỏng 3D & Giao diện Gradio (`05_demo_3d_metadrive.py` & `demo_ui.py`)
 
 ```bash
-python scripts/train_world_model.py --config configs/train.yaml --env-config configs/env_metadrive.yaml --wm-config configs/world_model.yaml --device cpu --updates 1 --batch-size 1 --seq-len 8 --buffer data/replay_buffer/expert_smoke.npz --resume checkpoints/wm_smoke/world_model/latest.pt --ckpt-dir checkpoints/wm_smoke --log-dir logs/wm_smoke
+# Chạy xe trực tiếp trên cửa sổ 3D MetaDrive:
+python scripts/c23_pipeline/05_demo_3d_metadrive.py --safety-shield --seed 10000
+
+# Mở giao diện Web Gradio 4 Tab:
+python scripts/demo_ui.py
 ```
 
-WM `--updates` là **số update thêm**. Không resume optimizer khi đổi kiến trúc.
-CLI này không có loss c và sẽ từ chối RSSM continuous.
-Các helper c trong source chưa có public CLI hoàn chỉnh train-from-scratch;
-cần checkpoint/recipe đã xác minh, không tự ghép các flag tưởng tượng.
+---
 
-## 5. BC: latent-only smoke và continuous có điều kiện
+## 3. Các Mô hình Đối chứng & Nghiên cứu Loại bỏ Thành phần (`scripts/baselines/`)
 
-Chạy BC 1 update từ bộ smoke ở trên:
+Các script đối chứng dùng cho mục **Ablation Study & Baseline Comparison (Chương 4.3)** được đặt riêng trong `scripts/baselines/`:
 
-```bash
-python scripts/train_imitation.py --config configs/train_pilot.yaml --expert-buffer data/replay_buffer/expert_smoke.npz --wm-checkpoint checkpoints/wm_smoke/world_model/latest.pt --out-dir checkpoints/bc_smoke --updates 1 --batch-size 1 --save-every 1 --posterior deterministic --device cpu --seed 0
-```
+1. **Đối chứng Model-Free Multimodal PPO (`train_ppo.py`):**
+   Huấn luyện trực tiếp từ cùng đầu vào ảnh `64×64×3` + `23-D` state không qua World Model (`204.800` bước môi trường):
+   ```bash
+   python scripts/baselines/train_ppo.py --config configs/baselines/ppo.yaml --device cuda
+   ```
+2. **Đối chứng Online DreamerV3 Latent Imagination (`train_online_dreamer.py`):**
+   Huấn luyện trực tuyến qua tưởng tượng chuỗi ẩn `imagine_rollout` (minh họa hiện tượng sai số mô hình tích lũy):
+   ```bash
+   python scripts/baselines/train_online_dreamer.py --config configs/train.yaml --device cuda --ckpt-dir checkpoints/exp_online
+   ```
+3. **Ablation `Latent-only` (không có cầu nối `c`, Actor chỉ nhận `[h_t || z_t]` `1536-D`):**
+   ```bash
+   python scripts/baselines/train_bc_ablation.py \
+       --config configs/experiments/train_pilot.yaml \
+       --expert-buffer data/replay_buffer/expert_19d.npz \
+       --wm-checkpoint checkpoints/retrain_v2/world_model/latest.pt \
+       --out-dir checkpoints/bc_latent_only_repro \
+       --updates 2000 --batch-size 8 --device cuda
+   ```
+   *(Nếu thêm cờ `--control-state --control-state-source observed` trên dữ liệu 19 chiều và kết hợp `pretrain_critic_offline.py`, ta thu được bản Ablation cầu nối 19 chiều **`c19`**).*
 
-`--out-dir` phải rỗng. BC lưu `latest.pt`, numbered checkpoint, manifest,
-metrics và source provenance. BC CLI hiện **không có --resume**.
-Không dùng smoke checkpoint để kết luận route/finish.
+---
 
-Nếu đã được cấp đúng WM continuous và expert replay cùng env config, lệnh
-sau minh họa **BC-only 1 update**, không tái tạo baseline lịch sử:
+## 4. Các Thử nghiệm Mở rộng Sau Bản Chính `c23` (`scripts/experiments/`)
 
-```bash
-python scripts/train_imitation.py --config configs/train_pilot.yaml --expert-buffer data/replay_buffer/expert.npz --wm-checkpoint checkpoints/continuous_wm.pt --control-state --control-state-source continuous --posterior alternating --updates 1 --batch-size 1 --save-every 1 --out-dir checkpoints/continuous_bc_smoke --device cpu --seed 0
-```
-
-Hai input ở lệnh này phải có sẵn; repo không tự sinh `continuous_wm.pt`.
-`observed` là GT-state đối chứng, `predicted` đòi head learned control_state,
-`continuous` đòi RSSM c. Không thay control source để làm checkpoint load được.
-BC chỉ học Actor; Critic và output variance chưa được chứng minh tốt.
-
-## 6. Eval đúng checkpoint
-
-Smoke eval 1 episode, 10 bước:
-
-```bash
-python scripts/eval.py --device cpu --checkpoint checkpoints/bc_smoke/latest.pt --episodes 1 --start-seed 10000 --horizon 10 --output logs/bc_smoke/eval_smoke.json
-```
-
-Eval checkpoint continuous baseline được cấp, ví dụ:
-
-```bash
-python scripts/eval.py --device cpu --checkpoint checkpoints/bc_baseline.pt --episodes 4 --start-seed 44200 --output logs/bc_baseline/eval_44200_44203.json
-```
-
-Đây là clean evaluation maps 44200–44203, **không phải** ablation dataset 72
-episode hoặc bộ noise/swerve. CLI này không có flag off-BC perturbation.
-Bỏ `--horizon` dùng horizon env trong checkpoint; kiểm metadata trước.
-Checkpoint có `models` (BC/online self-contained) không truyền
-`--wm-checkpoint`. Chỉ offline Actor-only mới cần đúng WM riêng.
-
-Eval không có `--checkpoint` chạy random policy. Mặc định deterministic lấy
-argmax posterior và deterministic Actor. JSON ghi aggregate + từng episode,
-không tự lưu toàn bộ raw trajectory. Crash metric tổng gồm out-of-road;
-đọc cả các trường riêng theo [evaluation](../evaluation/evaluate.py).
-
-## 7. RL và resume lịch sử: chỉ tra cứu
-
-`scripts/train.py` là offline Actor-Critic; `scripts/train_online.py` luân phiên
-collect, WM update và AC update. **Không chạy hai workflow này hiện tại.**
-Không đưa BC checkpoint vào online `--resume`: nó không có đủ online
-counters/optimizer/replay. Fresh online từ WM cũng không tự nạp Actor BC.
-
-Có thể tra parser an toàn:
-
-```bash
-python scripts/train.py --help
-python scripts/train_online.py --help
-```
-
-Online `--total-steps` là mốc tổng env steps; `--ckpt-dir` tự thêm `online/`.
-Resume online dùng training config trong checkpoint nếu không truyền config,
-Actor config luôn từ checkpoint; cần replay đúng mốc. Cách lưu/check ở
-[ARTIFACTS](ARTIFACTS.md). Có flag chạy được không phải cho phép vượt gate.
-
-## 8. Thành viên mới nên tiếp tục ở đâu?
-
-Ngày 09/10/2026 đã chạy kiểm tra 9 CLI help, dry-run camera, collect256,
-preview, WM1update →resume thêm1, BC1update và eval1episode/horizon10 theo
-chuỗi smoke ở trên. Đây là kiểm chứng tích hợp, không phải benchmark chất lượng.
-Lệnh BC continuous có điều kiện cần artifact riêng, không được coi là tái lập
-baseline chỉ từ các YAML mặc định.
-
-Chạy tests → kiểm artifact/config → eval baseline đúng protocol → đọc
-[gate](PILOT_REVIEW_20260925.md) → đăng ký ablation một thay đổi.
-Giữ baseline/prior/Actor/heads/Critic nếu chỉ sửa posterior. Tách
-train/validation/test/confirmation; không tuning test. Lưu evidence và kiểm
-completed/gate trước khi mở eval vòng kín. Không tự mở RL hoặc lateral mapping.
+1. **Tinh chỉnh theo chương trình cho giao thông dày (`scripts/experiments/dense_traffic/`):**
+   - `collect_hard_curriculum.py`: Thu thập dữ liệu hỗn hợp mật độ cao (`0.20–0.30`) và kịch bản sự cố (`accident_prob = 0.20`).
+   - `finetune_c23_curriculum.py`: Đóng băng World Model 23D, tinh chỉnh ấm Actor-Critic từ `c23.pt` kèm neo trọng số L2 (`c23_hard.pt`).
+2. **Thử nghiệm bộ dò cảnh báo phanh tuyến tính (`scripts/experiments/brake_probe/`):**
+   - `collect_brake_replay.py`, `train_brake_probe.py`, `eval_brake_probe.py`, `refit_c23_throttle.py`: Huấn luyện bộ phân loại Logistic/PCA dự báo phanh khẩn cấp trên không gian ẩn đóng băng của `c23`.
+3. **Lưu trữ kiểm định lịch sử 19D (`scripts/experiments/legacy_p1_p4/`):**
+   - Các script đánh giá sai số tưởng tượng nhiều bước P1–P4 giai đoạn đầu nghiên cứu (tài liệu lưu tại `docs/archive/`).

@@ -4,8 +4,8 @@ from unittest.mock import patch
 
 import torch
 
-from models.continuous_state import ContinuousState
-from training.continuous_state import continuous_rollout, continuous_transition_loss
+from models.experimental.continuous_state import ContinuousState
+from training.experimental.continuous_state import continuous_rollout, continuous_transition_loss
 
 
 class ContinuousTransitionTests(unittest.TestCase):

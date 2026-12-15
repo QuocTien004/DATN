@@ -5,9 +5,9 @@ import torch
 import torch.nn.functional as F
 
 from models.actor_critic import ActorCritic
-from models.control_state import with_predicted_control
-from models.continuous_state import with_continuous_control
-from training.train_agent import posterior_start_states, _validate_optimizer_scope
+from models.experimental.control_state import with_predicted_control
+from models.experimental.continuous_state import with_continuous_control
+from training.posterior import posterior_start_states, _validate_optimizer_scope
 
 
 def _compute_chunk_discounted_symlog_returns(
