@@ -1,5 +1,9 @@
 # Giao diện mô phỏng và Replay
 
+**Bản trình diễn nhiều trang** mở bằng `Demo_Studio.cmd` hoặc `python scripts/demo_studio.py`.
+Xem [c23 Studio](DEMO_STUDIO.md) và [kết quả kiểm thử](DEMO_STUDIO_QA.md).
+Phần dưới mô tả bản Gradio dự phòng.
+
 Chạy từ repo root bằng Python 3.10. Giao diện Gradio Blocks dùng tiếng Việt,
 chỉ nạp model, suy luận, đánh giá và phát lại. Không có bước train tự động.
 

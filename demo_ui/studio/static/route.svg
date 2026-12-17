@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 295" fill="none">
+<defs>
+<pattern id="grid" width="38" height="22" patternUnits="userSpaceOnUse"><path stroke="#bed5cf" stroke-width=".6" d="M0 0L38 22M0 22L38 0"/></pattern>
+<g id="tree"><ellipse cx="6" cy="2" rx="16" ry="8" fill="#c0d6cc"/><path d="M0 0v-24" stroke="#527772" stroke-width="3"/><path d="M0-52Q-27-16 0-9Q26-15 0-52" fill="#80b29e"/><path d="M0-52Q6-13 0-9Q26-15 0-52" fill="#518c80"/></g>
+<g id="car">
+<ellipse cy="5" rx="49" ry="17" fill="#37535a" opacity=".28"/>
+<g fill="#253c45" stroke="#253c45" stroke-width="5"><path d="M-34 6V-5M24 6V-5M-14 14V0M40 14V0"/></g>
+<path d="M-47-5L4-28Q10-31 20-26L46-12V0L-10 20Q-19 21-32 12L-47 4Z" fill="#274c54"/>
+<path d="M-47-5L6-31Q10-34 20-29L46-13L-12 11Q-18 13-31 5Z" fill="currentColor"/>
+<path d="M-34-8L-21-28L2-39L22-32L32-18L-6-2Z" fill="#304652"/>
+<path d="M-20-29L4-40L22-32L1-20Z" fill="currentColor"/>
+<path d="M-33-10L-20-28L0-19L-8 0Z" fill="#a2c6ce"/>
+<path d="M-4-2L3-18L21-28L27-17Z" fill="#527580"/><path d="M12-21L13-11" stroke="#274c54" stroke-width="3"/>
+<path d="M-45-3L-37 1M-24 7L-16 11" stroke="#ed9466" stroke-width="3"/>
+</g>
+</defs>
+<rect width="580" height="295" fill="#eaf2ee"/><rect width="580" height="295" fill="url(#grid)"/>
+<g stroke-linejoin="round"><path d="M-60 324L635-23M-35-40L620 319" stroke="#fff" stroke-width="162"/>
+<path d="M-60 324L635-23M-35-40L620 319" stroke="#bdcecb" stroke-width="148"/>
+<path d="M-60 324L635-23M-35-40L620 319" stroke="#f9fbfa" stroke-width="2.5" stroke-dasharray="18 14"/>
+<path d="M-60 324L635-23" stroke="#8daba9" stroke-width="128"/>
+<path d="M-60 324L635-23" stroke="#f6faf9" stroke-width="2.5" stroke-dasharray="20 14"/>
+<path d="M-60 324L635-23" stroke="#eef7f6" stroke-width="111" stroke-dasharray="2 11" opacity=".09"/>
+<path d="M-27 359L600 50" stroke="#0f6f6c" stroke-width="4" stroke-dasharray="10 5"/>
+<path d="M210 238Q284 111 363 113Q446 116 442 171Z" fill="#e0ffed" opacity=".7"/>
+<path d="M291 139Q369 124 393 184M275 158Q331 148 354 198M258 181Q303 172 317 210" stroke="#fff" stroke-width="2.6"/>
+</g>
+<use href="#car" color="#456267" transform="translate(424 52) scale(.84)"/><use href="#car" color="#46616b" transform="translate(518 277) scale(-.83 .83)"/>
+<use href="#car" color="#f7ffff" transform="translate(212 236) scale(1.38)"/>
+<use href="#tree" transform="translate(78 137)"/><use href="#tree" transform="translate(40 159) scale(.7)"/><use href="#tree" transform="translate(465 200) scale(.89)"/><use href="#tree" transform="translate(504 180)"/>
+<g stroke="#1e5956" stroke-width="1.7" fill="#ffffff"><path d="M199 182V91L248 66" fill="none"/><circle cx="199" cy="182" r="4"/><circle cx="248" cy="66" r="4"/></g>
+<text x="259" y="70" fill="#275354" font-family="sans-serif" font-weight="700" font-size="18">c23</text>
+</svg>

@@ -1,0 +1,4 @@
+# Replay + evaluation files. Additional Live dependencies in requirements.txt.
+numpy>=1.24,<2
+Pillow>=10,<13
+PyYAML>=6
