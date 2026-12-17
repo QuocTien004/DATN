@@ -26,6 +26,7 @@ from training.collect import random_action
 from utils.checkpoint import load_checkpoint
 from utils.config import load_experiment_configs
 from utils.seed import set_seed
+from utils.demonstrations import file_sha256
 
 
 def parse_args() -> argparse.Namespace:
@@ -39,12 +40,12 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--device", type=str, default=None, help="cpu | cuda")
     p.add_argument("--start-seed", type=int, default=None)
     p.add_argument("--output", type=str, default=None, help="Save aggregate and per-seed JSON")
-    p.add_argument("--horizon", type=int, default=None, help="Short smoke tests only; omit for full eval")
+    p.add_argument("--horizon", type=int, default=None, help="Override episode limit, e.g. 1400 for the 20-map protocol")
     p.add_argument("--safety-shield", action="store_true", help="Enable Adaptive Traffic Avoidance Shield (ACC/AEB)")
-    p.add_argument("--corridor-width", type=float, default=2.4, help="Longitudinal shield corridor width (m)")
+    p.add_argument("--corridor-width", type=float, default=AdaptiveTrafficAvoidanceShield.DEFAULT_CORRIDOR_WIDTH, help="Lateral distance threshold (m)")
     p.add_argument("--threat-distance", type=float, default=28.0, help="Shield lookahead threat distance (m)")
     p.add_argument("--min-gap", type=float, default=5.0, help="Minimum safe stopping gap (m)")
-    p.add_argument("--time-gap", type=float, default=1.2, help="Desired following time gap (s)")
+    p.add_argument("--time-gap", type=float, default=AdaptiveTrafficAvoidanceShield.DEFAULT_TIME_GAP, help="Desired following time gap (s)")
     return p.parse_args()
 
 
@@ -169,7 +170,6 @@ def main() -> None:
     env_cfg = dict(env_cfg, start_seed=start_seed, num_scenarios=num_episodes)
     if args.horizon is not None:
         env_cfg["horizon"] = args.horizon
-    env = make_env(env_cfg)
     shield = None
     if args.safety_shield:
         shield = AdaptiveTrafficAvoidanceShield(
@@ -180,6 +180,28 @@ def main() -> None:
         )
         print(f"[Shield] Adaptive Traffic Avoidance Shield ENABLED (corridor={args.corridor_width}m, threat_dist={args.threat_distance}m, min_gap={args.min_gap}m)")
 
+    run_config = None
+    if args.output:
+        run_config = {
+            "start_seed": start_seed, "episodes": num_episodes,
+            "horizon": env_cfg.get("horizon"), "traffic_density": env_cfg.get("traffic_density"),
+            "accident_prob": env_cfg.get("accident_prob"),
+            "checkpoint_sha256": file_sha256(args.checkpoint) if args.checkpoint else None,
+            "external_wm_sha256": (file_sha256(wm_path)
+                                   if args.checkpoint and "models" not in agent_checkpoint else None),
+            "deterministic": policy_fn.deterministic if args.checkpoint else False,
+            "source_sha256": {
+                name: file_sha256(_ROOT / name)
+                for name in ("scripts/c23_pipeline/04_evaluate_c23.py", "models/actor_critic.py",
+                             "evaluation/evaluate.py", "evaluation/safety_shield.py", "envs/metadrive_wrapper.py")
+            },
+            "shield": None if shield is None else {
+                "corridor_width": shield.corridor_width, "desired_time_gap": shield.desired_time_gap,
+                "min_gap": shield.min_gap, "threat_distance": shield.threat_distance,
+                "max_decel": shield.max_decel,
+            },
+        }
+    env = make_env(env_cfg)
     try:
         metrics = evaluate_policy(
             env,
@@ -188,6 +210,7 @@ def main() -> None:
             start_seed=start_seed,
             output_path=args.output,
             shield=shield,
+            run_config=run_config,
         )
         print("=== Eval metrics ===")
         for k, v in metrics.items():

@@ -6,7 +6,7 @@ Usage
 # Demo with 23D Policy + Safety Shield (Recommended):
 python scripts/c23_pipeline/05_demo_3d_metadrive.py --safety-shield --seed 10000
 
-# Demo pure neural policy without shield:
+# Demo Actor output without the external shield:
 python scripts/c23_pipeline/05_demo_3d_metadrive.py --seed 10000
 
 # Test specific intersection / challenging seeds:
@@ -108,7 +108,7 @@ def main() -> None:
     map_str = f"{env_cfg.get('map', 3)} blocks"
     print("=" * 70)
     print("METADRIVE WORLD MODEL LIVE 3D DEMONSTRATION")
-    print(f"Device: {device} | Start Seed: {args.seed} | Map: {map_str} | Mode: {mode_str} | Shield: {'ENABLED (ACC/AEB)' if args.safety_shield else 'DISABLED (Pure Neural)'}")
+    print(f"Device: {device} | Start Seed: {args.seed} | Map: {map_str} | Mode: {mode_str} | Shield: {'ENABLED (ACC/AEB)' if args.safety_shield else 'DISABLED (Actor output)'}")
     print("=" * 70)
 
     # 1. Load Checkpoint
@@ -170,10 +170,8 @@ def main() -> None:
     shield = None
     if args.safety_shield:
         shield = AdaptiveTrafficAvoidanceShield(
-            corridor_width=2.4,
             threat_distance=28.0,
             min_gap=5.0,
-            desired_time_gap=1.2,
         )
         policy = SafeLatentActorPolicy(raw_policy, shield=shield, env=env)
     elif hasattr(policy, "set_env"):

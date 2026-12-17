@@ -72,11 +72,29 @@ def parse_args() -> argparse.Namespace:
     return p.parse_args()
 
 
+def actor_posterior_is_deterministic(mode: str, update: int) -> bool:
+    """Use 1-based updates. Phase 3A always uses deterministic posteriors."""
+    if mode == "alternating":
+        return update % 2 == 1
+    if mode in ("deterministic", "stochastic"):
+        return mode == "deterministic"
+    raise ValueError("posterior_mode must be alternating, deterministic or stochastic")
+
+
 def main() -> None:
     args = parse_args()
     cfg = load_config(args.config)
     paths_cfg = cfg.get("paths", {})
     s3_cfg = cfg.get("stage3_training", {})
+    term_ratio = float(cfg.get("buffer", {}).get("term_ratio", 0.25))
+    if not 0 <= term_ratio <= 1:
+        raise ValueError("buffer.term_ratio must be in [0, 1]")
+    posterior_mode = s3_cfg.get("posterior_mode", "alternating")
+    actor_posterior_is_deterministic(posterior_mode, 1)
+    critic_guided = s3_cfg.get("critic_guided", True)
+    if not isinstance(critic_guided, bool):
+        raise ValueError("stage3_training.critic_guided must be a boolean")
+    actor_phase = "critic_guided_actor" if critic_guided else "bc_actor"
 
     wm_ckpt_path = Path(args.wm_checkpoint or paths_cfg.get("wm_checkpoint", "checkpoints/wm_23d/world_model/latest.pt"))
     buffer_path = Path(args.expert_buffer or paths_cfg.get("expert_buffer", "data/replay_buffer/expert_23d.npz"))
@@ -151,7 +169,21 @@ def main() -> None:
     gamma = float(ac_cfg.get("gamma", 0.997))
     grad_clip = float(ac_cfg.get("grad_clip", 10.0))
 
+    if not 0 <= burn_in < replay.sequence_length:
+        raise ValueError("burn_in must be in [0, sequence_length)")
+    resolved = {
+        "seed": seed, "device": str(device), "batch_size": batch_size,
+        "sequence_length": replay.sequence_length, "term_ratio": term_ratio,
+        "burn_in": burn_in, "grad_clip": grad_clip, "gamma": gamma,
+        "critic_warmup_updates": critic_updates, "critic_lr": critic_lr,
+        "actor_updates": actor_updates, "actor_lr": actor_lr,
+        "posterior_mode": posterior_mode, "critic_guided": critic_guided,
+        "critic_temp": critic_temp, "wm_sha256": file_sha256(wm_ckpt_path),
+        "replay_sha256": provenance["replay_sha256"],
+        "script_sha256": file_sha256(__file__),
+    }
     log_dir.mkdir(parents=True, exist_ok=True)
+    (log_dir / "run_config.json").write_text(json.dumps(resolved, indent=2), encoding="utf-8")
     metrics_path = log_dir / "metrics.jsonl"
     t0 = time.time()
 
@@ -165,7 +197,7 @@ def main() -> None:
         ac.actor.eval()
 
         for step in range(1, critic_updates + 1):
-            batch = replay_batch_to_torch(replay.sample(batch_size), device)
+            batch = replay_batch_to_torch(replay.sample(batch_size, term_ratio=term_ratio), device)
             states = posterior_start_states(batch, wm, deterministic=True, include_control=True)
             with torch.no_grad():
                 slow_v = ac.slow_value(states).reshape(batch_size, replay.sequence_length)
@@ -195,13 +227,13 @@ def main() -> None:
         # ======================================================================
         # PHASE 3B: Critic-Guided Actor Training with 23D Control Bridge (c23)
         # ======================================================================
-        print(f"[Phase 3B] Critic-Guided Actor ({actor_updates} updates, lr={actor_lr}, temp={critic_temp})...", flush=True)
+        print(f"[Phase 3B] {actor_phase} ({actor_updates} updates, lr={actor_lr}, temp={critic_temp})...", flush=True)
         actor_opt = torch.optim.Adam(ac.actor.parameters(), lr=actor_lr)
         ac.actor.train()
 
         for step in range(1, actor_updates + 1):
-            batch = replay_batch_to_torch(replay.sample(batch_size), device)
-            det_post = (step % 2 == 1)
+            batch = replay_batch_to_torch(replay.sample(batch_size, term_ratio=term_ratio), device)
+            det_post = actor_posterior_is_deterministic(posterior_mode, step)
             m = train_imitation_step(
                 batch,
                 wm,
@@ -210,11 +242,11 @@ def main() -> None:
                 deterministic_posterior=det_post,
                 burn_in=burn_in,
                 grad_clip=grad_clip,
-                critic_guided=True,
+                critic_guided=critic_guided,
                 critic_temp=critic_temp,
                 gamma=gamma,
             )
-            row = {"phase": "critic_guided_actor", "update": step, **m}
+            row = {"phase": actor_phase, "update": step, "deterministic_posterior": det_post, **m}
             log_file.write(json.dumps(row) + "\n")
             if step % 200 == 0 or step == actor_updates:
                 print(
@@ -232,16 +264,17 @@ def main() -> None:
         "state_dim": 23,
         "action_dim": int(replay.action_dim),
         "transition_contract": 2,
-        "checkpoint_kind": "critic_guided_actor_c23",
+        "checkpoint_kind": actor_phase + "_c23",
         "bc_updates": actor_updates,
         "control_input": "observed",
         "actor_critic": ac.state_dict(),
         "actor_critic_cfg": ac_cfg,
         "bc_optimizer": actor_opt.state_dict(),
         "imitation": {
-            "method": "critic_guided_offline_actor_c23",
+            "method": "critic_guided_offline_actor_c23" if critic_guided else "offline_bc_c23",
+            "run_config": resolved,
             "expert_manifest": provenance,
-            "wm_sha256": file_sha256(str(wm_ckpt_path)),
+            "wm_sha256": resolved["wm_sha256"],
             "critic_warmup_updates": critic_updates,
             "actor_updates": actor_updates,
             "burn_in": burn_in,

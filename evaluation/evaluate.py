@@ -111,6 +111,7 @@ def evaluate_policy(
     start_seed: int = 10000,
     output_path: str | Path | None = None,
     shield: AdaptiveTrafficAvoidanceShield | None = None,
+    run_config: dict | None = None,
 ) -> dict[str, float]:
     """
     Run policy in MetaDrive for `num_episodes` on hold-out seeds.
@@ -186,6 +187,7 @@ def evaluate_policy(
         destination.write_text(json.dumps({
             "horizon": getattr(env, "env_cfg", {}).get("horizon"),
             "safety_shield": isinstance(policy_fn, SafeLatentActorPolicy),
+            **({"run_config": run_config} if run_config is not None else {}),
             "aggregate": metrics, "episodes": episode_metrics,
         }, indent=2), encoding="utf-8")
     return metrics

@@ -16,7 +16,7 @@ python -m pip install -r requirements.txt
 python -m pip install -r requirements-ui.txt
 ```
 
-### Kiểm tra toàn bộ 176 Unit Tests trước khi chạy
+### Kiểm tra toàn bộ Unit Tests trước khi chạy
 ```powershell
 python -m unittest discover -s tests -v
 ```
@@ -27,13 +27,7 @@ python -m unittest discover -s tests -v
 
 ## 2. Quy trình Chính 5 Bước của Mô hình Đề xuất `c23` (`scripts/c23_pipeline/`)
 
-Mô hình chính **`c23`** tuân theo quy trình học biểu diễn tách biệt gồm 5 bước tuần tự:
-
-```text
-[01_collect_data.py] ──► [02_train_world_model.py] ──► [03_train_actor_critic_c23.py] ──► [04_evaluate_c23.py] ──► [05_demo_3d_metadrive.py]
- (bootstrap_23d.npz       (Encoder + RSSM + 4 Heads      (WM đóng băng + Cầu nối c23        (20 bản đồ kiểm thử      (Mô phỏng trực quan 3D
-  & expert_23d.npz)        -> wm_23d/latest.pt)           Critic Warmup + Guided Actor)      seeds 10000..10019)      & Gradio Web UI)
-```
+Bước 01 tạo hai bộ dữ liệu. Tệp hỗn hợp đi tới bước 02, tệp chuyên gia xác định đi tới bước 03. Bước 03 giữ cố định mô hình thế giới đã học ở bước 02. Bước 04 và 05 phải trỏ đến cùng tệp đầu ra nếu muốn so sánh hành vi. Xem [sơ đồ và công thức](figures/README.md).
 
 ### Bước 01: Thu thập Dữ liệu Đa phương thức 23 Chiều (`01_collect_data.py`)
 
@@ -42,8 +36,9 @@ Kiểm tra nhanh kích thước quan sát (`image=(64,64,3) uint8`, `state=(23,)
 python scripts/c23_pipeline/01_collect_data.py --config configs/train.yaml --env-config configs/env_metadrive.yaml --dry-run
 ```
 
-Thu thập **2 tập dữ liệu riêng biệt** đúng vai trò kỹ thuật:
-1. **Tập huấn luyện World Model (`mixed_expert` — 80% chuyên gia + 20% ngẫu nhiên & nhiễu lái):** giúp RSSM và các đầu dự báo `Reward/Continue` nhìn thấy cả quỹ đạo lái chuẩn lẫn các tình huống lệch làn, va chạm:
+Tạo các tệp trong thư mục riêng nếu đã có dữ liệu từ lần chạy trước.
+
+1. **Dữ liệu cho mô hình thế giới.** Mỗi bước, `mixed_expert` chọn chuyên gia với xác suất 0,8, gọi ở chế độ ngẫu nhiên, thêm nhiễu chuẩn σ = 0,10 vào kênh lái rồi chặn hai kênh. Các bước còn lại và trường hợp gọi chuyên gia bị lỗi dùng lệnh ngẫu nhiên. Xác suất chọn nhánh không cho biết tỉ lệ quan sát thực tế.
    ```bash
    python scripts/c23_pipeline/01_collect_data.py \
        --config configs/train.yaml \
@@ -52,19 +47,19 @@ Thu thập **2 tập dữ liệu riêng biệt** đúng vai trò kỹ thuật:
        --steps 20000 \
        --out data/replay_buffer/bootstrap_23d.npz
    ```
-2. **Tập huấn luyện Actor-Critic (`pure_expert` — 100% chuyên gia tất định):** đảm bảo nhãn hành động mẫu không bị nhiễm nhiễu ngẫu nhiên:
+2. **Dữ liệu cho Critic và Actor.** `pure_expert` gọi chuyên gia ở chế độ xác định, không thêm nhiễu. Bộ đệm lưu hai kênh lệnh thực thi sau khi giới hạn và tệp mô tả kèm mã băm.
    ```bash
    python scripts/c23_pipeline/01_collect_data.py \
        --config configs/train.yaml \
        --env-config configs/env_metadrive.yaml \
        --policy pure_expert \
        --steps 25000 \
-       --out data/replay_buffer/expert_23d.npz
+       --out data/replay_buffer/expert_23d_25k.npz
    ```
 
 *(Tùy chọn)* Xem trước ảnh `64×64` và vector cảm biến đã thu:
 ```bash
-python scripts/tools/preview_data.py --buffer data/replay_buffer/expert_23d.npz --num-samples 8 --out-dir data/raw_rollouts/preview_23d
+python scripts/tools/preview_data.py --buffer data/replay_buffer/expert_23d_25k.npz --num-samples 8 --out-dir data/raw_rollouts/preview_23d
 ```
 
 ### Bước 02: Huấn luyện Khối World Model Đa phương thức (`02_train_world_model.py`)
@@ -94,28 +89,30 @@ Kết quả sinh ra checkpoint World Model tại `checkpoints/wm_23d/world_model
 python scripts/c23_pipeline/03_train_actor_critic_c23.py \
     --config configs/c23_offline_ac.yaml \
     --wm-checkpoint checkpoints/wm_23d/world_model/latest.pt \
-    --expert-buffer data/replay_buffer/expert_23d.npz \
+    --expert-buffer data/replay_buffer/expert_23d_25k.npz \
     --out-checkpoint checkpoints/critic_warmup/c23_retrained.pt \
     --device cuda
 ```
 
-> **Bảo toàn hiện vật gốc:** Checkpoint chuẩn đang dùng trong báo cáo là `checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt`. Khi chạy huấn luyện lại, luôn đặt tên file mới ở `--out-checkpoint` để đối chứng độc lập.
+`expert_23d_25k.npz` là tệp mẫu cho lần chạy mới. Hồ sơ bắt chước ban đầu của hai bản lưu c23 ghi 6.000 bước. Chỉ tên `continuous_seed0_refit_warmup_c23.pt` chưa phân biệt được hai bản. Xem [mã nhận dạng và giới hạn đối chiếu](ARTIFACTS.md).
+
+Cấu hình `buffer.term_ratio` điều khiển phần lấy mẫu ưu tiên có `done` trong cả hai pha. Phần còn lại vẫn rút từ toàn bộ cửa sổ, vì vậy tỉ lệ quan sát có thể cao hơn. Pha 3A luôn chọn trạng thái xác định. Ở pha 3B, `stage3_training.posterior_mode` nhận `alternating` (bước lẻ xác định, bước chẵn lấy mẫu), `deterministic` hoặc `stochastic`. Đặt `critic_guided: false` để học bắt chước không trọng số ở pha 3B. Dùng thư mục log và tệp đầu ra riêng cho từng lần chạy. Cấu hình hiệu lực nằm trong `run_config.json` và `imitation.run_config` của checkpoint.
 
 ### Bước 04: Đánh giá Vòng kín trên Tập Bản đồ Kiểm thử (`04_evaluate_c23.py`)
 
-Đánh giá trên 20 bản đồ hold-out chưa từng xuất hiện trong tập huấn luyện (`seeds 10000–10019`, trong khi tập train dùng `seeds 0–99`):
+Mỗi lệnh dùng cùng bộ trọng số, mã bản đồ và trần 1.400 bước. `pure` chỉ tắt Shield ngoài. Lệnh từ mạng vẫn qua ba quy tắc khi đánh giá c23. Nếu bỏ `--horizon`, cấu hình môi trường từ checkpoint có thể dùng trần khác.
 
 ```bash
-# 4a. Bản c23 thuần mạng nơ-ron (không bật Safety Shield ngoài):
+# 4a. c23 tắt Safety Shield ngoài.
 python scripts/c23_pipeline/04_evaluate_c23.py \
-    --checkpoint checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt \
-    --episodes 20 --start-seed 10000 --device cuda \
+    --checkpoint checkpoints/critic_warmup/c23_retrained.pt \
+    --episodes 20 --start-seed 10000 --horizon 1400 --device cuda \
     --output logs/eval_c23_pure.json
 
 # 4b. Bản c23 kết hợp Khiên an toàn thích nghi (Adaptive Safety Shield):
 python scripts/c23_pipeline/04_evaluate_c23.py \
-    --checkpoint checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt \
-    --safety-shield --episodes 20 --start-seed 10000 --device cuda \
+    --checkpoint checkpoints/critic_warmup/c23_retrained.pt \
+    --safety-shield --episodes 20 --start-seed 10000 --horizon 1400 --device cuda \
     --output logs/eval_c23_shield.json
 ```
 
@@ -123,9 +120,9 @@ python scripts/c23_pipeline/04_evaluate_c23.py \
 
 ```bash
 # Chạy xe trực tiếp trên cửa sổ 3D MetaDrive:
-python scripts/c23_pipeline/05_demo_3d_metadrive.py --safety-shield --seed 10000
+python scripts/c23_pipeline/05_demo_3d_metadrive.py --checkpoint checkpoints/critic_warmup/c23_retrained.pt --safety-shield --seed 10000 --horizon 1400
 
-# Mở giao diện Web Gradio 4 Tab:
+# Mở giao diện Web Gradio:
 python scripts/demo_ui.py
 ```
 
@@ -133,7 +130,7 @@ python scripts/demo_ui.py
 
 ## 3. Các Mô hình Đối chứng & Nghiên cứu Loại bỏ Thành phần (`scripts/baselines/`)
 
-Các script đối chứng dùng cho mục **Ablation Study & Baseline Comparison (Chương 4.3)** được đặt riêng trong `scripts/baselines/`:
+Các script đối chứng dùng cho mục **đối chứng và tách thành phần (Chương 3)** được đặt riêng trong `scripts/baselines/`:
 
 1. **Đối chứng Model-Free Multimodal PPO (`train_ppo.py`):**
    Huấn luyện trực tiếp từ cùng đầu vào ảnh `64×64×3` + `23-D` state không qua World Model (`204.800` bước môi trường):

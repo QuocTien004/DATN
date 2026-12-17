@@ -13,23 +13,27 @@ import numpy as np
 class AdaptiveTrafficAvoidanceShield:
     """Longitudinal Safe Control & Emergency Collision Shield for MetaDrive."""
 
+    # Historical controller constants, now also the defaults for custom runs.
+    DEFAULT_CORRIDOR_WIDTH = 2.25
+    DEFAULT_TIME_GAP = 0.55
+
     def __init__(
         self,
         *,
         threat_distance: float = 28.0,
         min_gap: float = 5.0,
         max_decel: float = -1.0,
-        corridor_width: float = 2.4,
-        desired_time_gap: float = 1.2,
+        corridor_width: float = DEFAULT_CORRIDOR_WIDTH,
+        desired_time_gap: float = DEFAULT_TIME_GAP,
     ) -> None:
-        # Tien CLI compatibility: these historical options were stored but
-        # never used by its controller. Keep the controller's algorithm intact.
         self.corridor_width = float(corridor_width)
         self.desired_time_gap = float(desired_time_gap)
         self.threat_distance = float(threat_distance)
         self.min_gap = float(min_gap)
         self.max_decel = float(max_decel)
-        if (not np.isfinite([self.threat_distance, self.min_gap, self.max_decel]).all()
+        if (not np.isfinite([self.threat_distance, self.min_gap, self.max_decel,
+                             self.corridor_width, self.desired_time_gap]).all()
+                or self.corridor_width <= 0 or self.desired_time_gap < 0
                 or self.threat_distance <= 0 or self.min_gap <= 0
                 or not -1.0 <= self.max_decel < 0.0):
             raise ValueError('Invalid experimental shield configuration')
@@ -55,11 +59,9 @@ class AdaptiveTrafficAvoidanceShield:
         }
 
         # Optional instrumentation only. The default evaluation contract is unchanged.
-        # These are the effective thresholds, independent of legacy CLI options.
-        corridor, time_gap = 2.25, 0.55
         if trace is not None:
-            trace.update(events=[], corridor=corridor, distance=self.threat_distance,
-                         min_gap=self.min_gap, time_gap=time_gap)
+            trace.update(events=[], corridor=self.corridor_width, distance=self.threat_distance,
+                         min_gap=self.min_gap, time_gap=self.desired_time_gap)
 
         def mark(reason: str, **values):
             if trace is not None:
@@ -139,8 +141,8 @@ class AdaptiveTrafficAvoidanceShield:
 
             is_candidate = False
             eff_dist = max(0.6, dx)
-            # 2. Vehicle directly ahead in ego lane corridor (exact superset of baseline 2.25m)
-            if dx > 0.5 and abs(dy) < corridor:
+            # 2. Vehicle directly ahead in ego lane corridor (lateral distance in metres)
+            if dx > 0.5 and abs(dy) < self.corridor_width:
                 is_candidate = True
             # 3. Same-direction vehicle in adjacent/merging lane within close proximity or converging (exact superset of baseline)
             elif dx > 0.5 and heading_cos > 0.45:
@@ -187,7 +189,7 @@ class AdaptiveTrafficAvoidanceShield:
 
             safe_buffer = self.min_gap
             if threat_is_same_dir:
-                desired_gap = (safe_buffer + 3.0) + ego_speed_ms * time_gap
+                desired_gap = (safe_buffer + 3.0) + ego_speed_ms * self.desired_time_gap
                 target_speed_ms = max(0.0, threat_vx + (threat_dist - desired_gap) * 0.55)
 
                 if threat_dist < 5.8 and ego_speed_ms > max(0.5, threat_vx - 0.5):

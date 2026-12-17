@@ -6,9 +6,9 @@ Mã nguồn khóa luận tốt nghiệp xây dựng hệ thống điều khiển
 
 ## 1. Tổng quan Kiến trúc Đề xuất (`c23`)
 
-![Sơ đồ tổng thể hệ thống c23](docs/figures/arch_0_overall_system.png)
+[Sơ đồ luồng dữ liệu, Actor và Critic](docs/figures/README.md) · [Phân biệt các bộ đệm và bản lưu](docs/ARTIFACTS.md)
 
-Hệ thống chính **`c23`** tách biệt rõ hai giai đoạn học biểu diễn môi trường và học chính sách điều khiển để tránh sai số tưởng tượng tích lũy (*compounding model error*):
+c23 cập nhật RSSM từ quan sát thực của MetaDrive ở từng bước. Khi phát lại 11.210 bước tuần 13 bằng phiên bản `8f9e380` và trọng số `5a2ca7c3…`, việc thay mỗi ảnh bằng ảnh đầu chuyến, giữ nguyên số đo và lệnh trước, không làm kênh lệnh nào lệch quá 10⁻⁵. Phép thử chỉ đo độ nhạy trên bản ghi. Mức đóng góp của ảnh khi xe tự lái cần được đánh giá riêng.
 
 1. **Đầu vào đa phương thức:** Ảnh góc nhìn thứ nhất RGB `64×64×3` + Vector trạng thái thân xe `23-D` (`9` động học & làn đường + `10` dẫn đường GPS hai mốc + `4` hình học xe xung quanh C4 Radar & giao cắt 2D CPA).
 2. **Khối World Model (DreamerV3 RSSM):**
@@ -17,8 +17,8 @@ Hệ thống chính **`c23`** tách biệt rõ hai giai đoạn học biểu di�
    - `4 Đầu giải mã`: Image Decoder (`64×64×3`), State Head (`23-D`), Reward Head (`symlog`) và Continue Head (`Sigmoid`).
 3. **Cầu nối Điều khiển 23 chiều (`c23`) & Actor-Critic Ngoại tuyến:**
    - Đóng băng trọng số World Model, truyền thẳng trạng thái chuẩn hóa Z-score `c̃_t ∈ ℝ^23` ghép cùng `[h_t || z_t]` tạo vector đầu vào `1559-D`.
-   - Huấn luyện hai pha: **Pha 3A (Critic Warm-up)** ước lượng `symlog(G_t)` phân biệt an toàn/va chạm → **Pha 3B (Critic-Guided Actor)** học chính sách lái theo trọng số lợi thế `w_t`.
-   - Tích hợp lớp **Khiên An toàn Thích nghi (`AdaptiveTrafficAvoidanceShield`)** khi vận hành vòng kín.
+   - Theo cấu hình mặc định của bước 03, pha 3A học giá trị trạng thái trên thang `symlog`. Pha 3B học bắt chước có trọng số, dùng chênh lệch giữa mục tiêu tổng thưởng và dự đoán của Critic. Cả hai đọc cùng dữ liệu `pure_expert`. Bản dùng trong [Studio](docs/DEMO_STUDIO.md) được chọn qua xác thực, học Critic trên dữ liệu off-BC và học Actor bằng BC với trọng số bằng nhau.
+   - Khi đánh giá c23, lệnh từ mạng đi qua ba quy tắc trong Actor rồi mới qua Safety Shield nếu được bật. Tệp có chữ `pure` lưu kết quả tắt Shield ngoài. PPO đối chứng không dùng ba quy tắc của Actor c23.
 
 ---
 
@@ -71,7 +71,7 @@ worldmodel-metadrive/
 │   │   ├── 01_collect_data.py           # Bước 1: Thu thập dữ liệu 23D (mixed_expert & pure_expert)
 │   │   ├── 02_train_world_model.py      # Bước 2: Huấn luyện World Model 23D
 │   │   ├── 03_train_actor_critic_c23.py # Bước 3: Huấn luyện Critic Warm-up & Critic-Guided Actor (c23)
-│   │   ├── 04_evaluate_c23.py           # Bước 4: Đánh giá trên 20 bản đồ kiểm thử độc lập
+│   │   ├── 04_evaluate_c23.py           # Bước 4: Đánh giá theo cặp bản đồ và cùng giới hạn bước
 │   │   └── 05_demo_3d_metadrive.py      # Bước 5: Mô phỏng trực tiếp trên cửa sổ 3D MetaDrive
 │   ├── baselines/                   # Huấn luyện đối chứng & Ablation (PPO, Online Dreamer, Latent-only, c19)
 │   ├── experiments/                 # Thử nghiệm sau c23 (dense_traffic/, brake_probe/, legacy_p1_p4/)
@@ -81,7 +81,7 @@ worldmodel-metadrive/
 ├── demo_ui/                         # [GIAO DIỆN TRỰC QUAN HÓA GRADIO] Mô phỏng, thử đầu vào, Replay & Thống kê
 ├── demo_samples/                    # Mẫu ảnh 64x64 & vector JSON thực tế dùng thử nghiệm trên Tab 2 Demo UI
 ├── utils/                           # Tiện ích nền tảng (ReplayBuffer, Checkpoint I/O, Logger, Seed, Config)
-├── tests/                           # Bộ 176 kiểm thử đơn vị & tích hợp tự động (unittest)
+├── tests/                           # Bộ kiểm thử đơn vị & tích hợp tự động (unittest)
 └── docs/                            # Tài liệu hướng dẫn kỹ thuật, biểu đồ (docs/figures/) & lưu trữ (docs/archive/)
 ```
 
@@ -89,19 +89,19 @@ worldmodel-metadrive/
 
 ## 3. Quy trình 5 Bước Huấn luyện & Vận hành Bản Chính (`c23`)
 
-Xem chi tiết đầy đủ tại [docs/TRAINING_GUIDE.md](docs/TRAINING_GUIDE.md). Tóm tắt quy trình chuẩn từ đầu đến cuối:
+Các lệnh sau minh họa một lần huấn luyện mới. Dùng đường dẫn trống để giữ các tệp gốc. Lệnh mẫu dùng 25.000 bước chuyên gia. Hồ sơ học bắt chước trong hai tệp c23 được kiểm tra ghi 6.000 bước. Các JSON cũ thiếu mã băm trọng số nên chưa thể gán kết quả ở mục 4 cho lần chạy mẫu. Xem [hướng dẫn huấn luyện](docs/TRAINING_GUIDE.md).
 
 ### Bước 01 — Thu thập dữ liệu đa phương thức 23D
 ```bash
-# 1a. Dữ liệu pha trộn (80% chuyên gia + 20% ngẫu nhiên/nhiễu) giúp World Model học cả va chạm & lệch làn:
+# 1a. Bước 02 dùng dữ liệu hỗn hợp, xác suất 0,8 chọn chuyên gia kèm nhiễu lái.
 python scripts/c23_pipeline/01_collect_data.py \
     --config configs/train.yaml --env-config configs/env_metadrive.yaml \
     --policy mixed_expert --steps 20000 --out data/replay_buffer/bootstrap_23d.npz
 
-# 1b. Dữ liệu chuyên gia tinh khiết (100% deterministic expert) làm nhãn hành động chuẩn cho Actor-Critic:
+# 1b. Bước 03 dùng chuyên gia xác định cho cả pha 3A và 3B.
 python scripts/c23_pipeline/01_collect_data.py \
     --config configs/train.yaml --env-config configs/env_metadrive.yaml \
-    --policy pure_expert --steps 25000 --out data/replay_buffer/expert_23d.npz
+    --policy pure_expert --steps 25000 --out data/replay_buffer/expert_23d_25k.npz
 ```
 
 ### Bước 02 — Huấn luyện khối World Model (Encoder + RSSM + 4 Heads)
@@ -118,53 +118,72 @@ python scripts/c23_pipeline/02_train_world_model.py \
 python scripts/c23_pipeline/03_train_actor_critic_c23.py \
     --config configs/c23_offline_ac.yaml \
     --wm-checkpoint checkpoints/wm_23d/world_model/latest.pt \
-    --expert-buffer data/replay_buffer/expert_23d.npz \
+    --expert-buffer data/replay_buffer/expert_23d_25k.npz \
     --out-checkpoint checkpoints/critic_warmup/c23_retrained.pt \
     --device cuda
 ```
 
-### Bước 04 — Đánh giá Vòng kín trên Tập Bản đồ Kiểm thử Độc lập (`seeds 10000–10019`)
+### Bước 04 — Đánh giá trên cùng 20 bản đồ (`seeds 10000–10019`)
 ```bash
-# Đánh giá mạng nơ-ron thuần (c23 Pure):
+# 4a. Tắt hỗ trợ ngoài, giữ các quy tắc trong Actor.
 python scripts/c23_pipeline/04_evaluate_c23.py \
-    --checkpoint checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt \
-    --episodes 20 --start-seed 10000 --device cuda \
+    --checkpoint checkpoints/critic_warmup/c23_retrained.pt \
+    --episodes 20 --start-seed 10000 --horizon 1400 --device cuda \
     --output logs/eval_c23_pure.json
 
 # Đánh giá kết hợp Khiên An toàn Thích nghi (c23 + Safety Shield):
 python scripts/c23_pipeline/04_evaluate_c23.py \
-    --checkpoint checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt \
-    --safety-shield --episodes 20 --start-seed 10000 --device cuda \
+    --checkpoint checkpoints/critic_warmup/c23_retrained.pt \
+    --safety-shield --episodes 20 --start-seed 10000 --horizon 1400 --device cuda \
     --output logs/eval_c23_shield.json
 ```
 
 ### Bước 05 — Chạy Mô phỏng 3D Trực tiếp hoặc Giao diện Web Gradio
 ```bash
 # Mở cửa sổ mô phỏng 3D trực tiếp trên MetaDrive:
-python scripts/c23_pipeline/05_demo_3d_metadrive.py --safety-shield --seed 10000
+python scripts/c23_pipeline/05_demo_3d_metadrive.py --checkpoint checkpoints/critic_warmup/c23_retrained.pt --safety-shield --seed 10000 --horizon 1400
 
-# Hoặc mở giao diện Web Gradio 4 Tab (Mô phỏng, Thử đầu vào RSSM, Replay CPU, Thống kê):
+# Hoặc mở giao diện Web Gradio (Mô phỏng, Thử đầu vào RSSM, Replay CPU, Thống kê):
 python scripts/demo_ui.py
 ```
 
 ---
 
-## 4. Kết quả Thực nghiệm Đối chứng trên 20 Bản đồ Kiểm thử (`seeds 10000–10019`)
+## 4. Kết quả đánh giá
 
-| Mô hình / Cấu hình | Tỉ lệ về đích (Success) | Hoàn thành lộ trình (Route) | Va chạm xe (Crash) | Văng khỏi đường (Out-of-Road) | Vị trí mã nguồn |
-|---|---:|---:|---:|---:|---|
-| **Online DreamerV3 (Latent-only)** | 0.0% | 17.5% | 5.0% | 95.0% | `scripts/baselines/train_online_dreamer.py` |
-| **Offline BC (Latent-only `[h \| z]`)** | 25.0% | 54.4% | 10.0% | 65.0% | `scripts/baselines/train_bc_ablation.py` |
-| **Model-Free Multimodal PPO** | 25.0% | 45.9% | 45.0% | 30.0% | `scripts/baselines/train_ppo.py` |
-| **Offline WM + Cầu nối 19D (`c19`)** | 65.0% | 83.2% | 30.0% | 5.0% | `scripts/baselines/` |
-| **Đề xuất: `c23` (Thuần mạng nơ-ron)** | **85.0%** | **93.8%** | **15.0%** | **0.0%** | `scripts/c23_pipeline/` |
-| **Đề xuất: `c23` + Safety Shield** | **95.0%** | **96.2%** | **5.0%** | **0.0%** | `scripts/c23_pipeline/` + `evaluation/safety_shield.py` |
+### Đối chứng trong Studio trên các mã 73100–73119
+
+Mỗi cấu hình chạy 20 lượt với giới hạn 1.400 bước, mật độ giao thông 0,10 và xác suất tai nạn 0. Trường `provenance` trong các tệp JSON ghi phiên bản mã `8f9e380`, trọng số c23 `156d63d6…` và PPO ở bước 184.320.
+
+| Số lượt về đích | Tắt Shield ngoài | Bật Shield ngoài |
+|---|---:|---:|
+| c23 | [12/20](evaluation/results/c23_73100_pure.json) | [14/20](evaluation/results/c23_73100_shield.json) |
+| PPO | [8/20](evaluation/results/ppo_73100_pure.json) | [14/20](evaluation/results/ppo_73100_shield.json) |
+
+Khi tái lập, dùng ngưỡng ngang 2,25 m và khoảng thời gian bám xe 0,55 s. [Mã khiên của lần chạy](https://github.com/QuocTien004/DATN/blob/8f9e3800f12bedb0c990241fd114191b57b796e6/evaluation/safety_shield.py#L129-L170) dùng trực tiếp hai hằng số này dù thuộc tính lưu trong `shield_config` ghi 2,4 và 1,2. Bước 04 hiện dùng các ngưỡng thực tế làm mặc định.
+
+Trên các mã 10000–10019 từng dùng để chọn PPO, c23 của Studio về đích [15/20 khi tắt](evaluation/results/c23_10000_pure.json) và [18/20 khi bật](evaluation/results/c23_10000_shield.json). Hai tệp này thuộc lần chạy riêng, tách khỏi bảng lịch sử bên dưới.
+
+### Kết quả lịch sử từ các tệp `baseline_*.json`
+
+Mỗi cấu hình có một lượt trên mỗi mã 10000–10019, tối đa 1.400 bước. Tính lại bảng bằng `python scripts/tools/summarize_c23.py`. Hai cột cuối đếm riêng các cờ `crash_vehicle` và `out_of_road`.
+
+| Hệ thống | Shield ngoài | Về đích | Tiến độ trung bình | Va chạm xe | Ra khỏi đường |
+|---|---|---:|---:|---:|---:|
+| [c23](evaluation/results/baseline_c23_pure.json) | Tắt | 17/20 | 89,76% | 3 | 0 |
+| [c23](evaluation/results/baseline_c23_shield.json) | Bật | 19/20 | 96,36% | 1 | 0 |
+| [PPO](evaluation/results/baseline_ppo_pure.json) | Tắt | 5/20 | 57,03% | 8 | 7 |
+| [PPO](evaluation/results/baseline_ppo_shield.json) | Bật | 19/20 | 96,72% | 0 | 1 |
+
+Với c23, ba mã 10002, 10012, 10019 chuyển từ va chạm sang về đích. Mã 10016 đổi theo chiều ngược lại. Tiến độ tăng trung bình 6,60 điểm phần trăm. Trên 16 cặp cùng về đích, bật hỗ trợ kéo dài trung bình 97,75 bước.
+
+Các tệp c23 và PPO được lưu lần lượt ở `082c7fa` và `f1efcc2`. Bộ 20 bản đồ cũng đã được dùng để chọn mốc PPO 184.320. So sánh này mô tả hai hệ thống trên các mã đã biết. Các thí nghiệm 19 chiều và học trực tuyến được [trình bày riêng](docs/EXPERIMENTAL_EVALUATION.md).
 
 ---
 
 ## 5. Kiểm thử Tự động & Tài liệu Tham khảo
 
-Chạy toàn bộ 176 unit tests kiểm tra kiến trúc mạng, luồng gradient, ReplayBuffer, Safety Shield và giao diện Demo (không yêu cầu có sẵn dữ liệu hay checkpoint):
+Chạy toàn bộ unit tests kiểm tra kiến trúc mạng, luồng gradient, ReplayBuffer, Safety Shield và giao diện Demo (không yêu cầu có sẵn dữ liệu hay checkpoint):
 
 ```bash
 python -m unittest discover -s tests -v

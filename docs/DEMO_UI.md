@@ -93,7 +93,7 @@ git archive --format=zip --output=DATN-demo-source.zip Bao
 Upload ZIP qua sidebar Files của Colab. Notebook dùng Xvfb và OpenGL software
 để có ảnh thật, còn torch có thể suy luận bằng GPU. Cách này có thể chậm hơn
 máy GPU chạy native. Không thay driver NVIDIA của session.
-Nếu dùng EGL đã setup đúng, xem script [setup_colab_egl.py](../scripts/setup_colab_egl.py)
+Nếu dùng EGL đã setup đúng, xem script [setup_colab_egl.py](../scripts/tools/setup_colab_egl.py)
 và hướng dẫn [train](TRAINING_GUIDE.md). Không tự bật EGL chỉ vì có CUDA.
 
 `--share` tạo link Gradio tạm để trình duyệt truy cập Colab. Chỉ dùng trong
@@ -177,7 +177,7 @@ python scripts/demo_ui.py --help
 Kiểm tra camera/model trên môi trường GPU:
 
 ```bash
-python scripts/check_demo_runtime.py --checkpoint-dir checkpoints \
+python scripts/tools/check_demo_runtime.py --checkpoint-dir checkpoints \
   --checkpoint critic_warmup/continuous_seed0_refit_warmup_c23.pt \
   --device cuda --steps 3 --output-dir demo_runs/render_check
 ```
