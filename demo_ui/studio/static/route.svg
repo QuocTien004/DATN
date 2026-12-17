@@ -1,33 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 295" fill="none">
-<defs>
-<pattern id="grid" width="38" height="22" patternUnits="userSpaceOnUse"><path stroke="#bed5cf" stroke-width=".6" d="M0 0L38 22M0 22L38 0"/></pattern>
-<g id="tree"><ellipse cx="6" cy="2" rx="16" ry="8" fill="#c0d6cc"/><path d="M0 0v-24" stroke="#527772" stroke-width="3"/><path d="M0-52Q-27-16 0-9Q26-15 0-52" fill="#80b29e"/><path d="M0-52Q6-13 0-9Q26-15 0-52" fill="#518c80"/></g>
-<g id="car">
-<ellipse cy="5" rx="49" ry="17" fill="#37535a" opacity=".28"/>
-<g fill="#253c45" stroke="#253c45" stroke-width="5"><path d="M-34 6V-5M24 6V-5M-14 14V0M40 14V0"/></g>
-<path d="M-47-5L4-28Q10-31 20-26L46-12V0L-10 20Q-19 21-32 12L-47 4Z" fill="#274c54"/>
-<path d="M-47-5L6-31Q10-34 20-29L46-13L-12 11Q-18 13-31 5Z" fill="currentColor"/>
-<path d="M-34-8L-21-28L2-39L22-32L32-18L-6-2Z" fill="#304652"/>
-<path d="M-20-29L4-40L22-32L1-20Z" fill="currentColor"/>
-<path d="M-33-10L-20-28L0-19L-8 0Z" fill="#a2c6ce"/>
-<path d="M-4-2L3-18L21-28L27-17Z" fill="#527580"/><path d="M12-21L13-11" stroke="#274c54" stroke-width="3"/>
-<path d="M-45-3L-37 1M-24 7L-16 11" stroke="#ed9466" stroke-width="3"/>
-</g>
-</defs>
-<rect width="580" height="295" fill="#eaf2ee"/><rect width="580" height="295" fill="url(#grid)"/>
-<g stroke-linejoin="round"><path d="M-60 324L635-23M-35-40L620 319" stroke="#fff" stroke-width="162"/>
-<path d="M-60 324L635-23M-35-40L620 319" stroke="#bdcecb" stroke-width="148"/>
-<path d="M-60 324L635-23M-35-40L620 319" stroke="#f9fbfa" stroke-width="2.5" stroke-dasharray="18 14"/>
-<path d="M-60 324L635-23" stroke="#8daba9" stroke-width="128"/>
-<path d="M-60 324L635-23" stroke="#f6faf9" stroke-width="2.5" stroke-dasharray="20 14"/>
-<path d="M-60 324L635-23" stroke="#eef7f6" stroke-width="111" stroke-dasharray="2 11" opacity=".09"/>
-<path d="M-27 359L600 50" stroke="#0f6f6c" stroke-width="4" stroke-dasharray="10 5"/>
-<path d="M210 238Q284 111 363 113Q446 116 442 171Z" fill="#e0ffed" opacity=".7"/>
-<path d="M291 139Q369 124 393 184M275 158Q331 148 354 198M258 181Q303 172 317 210" stroke="#fff" stroke-width="2.6"/>
-</g>
-<use href="#car" color="#456267" transform="translate(424 52) scale(.84)"/><use href="#car" color="#46616b" transform="translate(518 277) scale(-.83 .83)"/>
-<use href="#car" color="#f7ffff" transform="translate(212 236) scale(1.38)"/>
-<use href="#tree" transform="translate(78 137)"/><use href="#tree" transform="translate(40 159) scale(.7)"/><use href="#tree" transform="translate(465 200) scale(.89)"/><use href="#tree" transform="translate(504 180)"/>
-<g stroke="#1e5956" stroke-width="1.7" fill="#ffffff"><path d="M199 182V91L248 66" fill="none"/><circle cx="199" cy="182" r="4"/><circle cx="248" cy="66" r="4"/></g>
-<text x="259" y="70" fill="#275354" font-family="sans-serif" font-weight="700" font-size="18">c23</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 295" fill="none" stroke-linejoin="round">
+  <title>Minh họa xe c23 đi về phía khu vực thi công</title>
+  <defs>
+    <pattern id="tiles" width="60" height="30" patternUnits="userSpaceOnUse">
+      <path d="M0 0L60 30M0 30L60 0" stroke="#a9b2bd" opacity=".4" stroke-width=".7"/>
+    </pattern>
+    <g id="tree">
+      <path d="M-11 5Q-16-1 0-5L21-12Q36-14 38-7Q40-2 22 2T-11 5Z" fill="#627578" opacity=".23"/>
+      <path d="M0 1V-29" stroke="#545459" stroke-width="4"/>
+      <path d="M0-68C-7-65-19-39-19-25L-13-14 0-10 14-16 19-28Q12-57 0-68Z" fill="#89a99b"/>
+      <path d="M0-68L-3-28 0-10 14-16 19-28Q12-57 0-68Z" fill="#497b78"/>
+      <path d="M-19-25L-3-28 0-10-13-14Z" fill="#6a9585"/>
+      <path d="M0-68L11-33-3-28 0-10 14-16 19-28Q12-57 0-68Z" fill="#3e686d"/>
+    </g>
+    <g id="block">
+      <path d="M-59 0V-82L5-50V32Z" fill="#c1d0db"/>
+      <path d="M5 32V-50L91-93V-11Z" fill="#9cafbe"/>
+      <path d="M-59-82L27-125 91-93 5-50Z" fill="#f4f6f7"/>
+      <path d="M-46-82L27-118 77-93 5-57Z" fill="#d4dee5"/>
+      <path d="M-55-62L1-34M-55-45L1-17M-55-28L1 0" stroke="#9fb3c7" stroke-width="8" stroke-dasharray="12 3"/>
+      <path d="M11-36L84-72M11-19L84-55M11-2L84-38" stroke="#7992aa" stroke-width="8" stroke-dasharray="12 3"/>
+    </g>
+    <g id="cone">
+      <path d="M-10 1L0-4 12 1 2 6Z" fill="#35405a" opacity=".48"/>
+      <path d="M-7 0L-1-18H1L7 0Q0 4-7 0Z" fill="#ee8031"/>
+      <path d="M-4-8L-3-12Q0-11 3-12L4-8Q0-7-4-8Z" fill="white"/>
+    </g>
+    <g id="car">
+      <path d="M-47 5L8-23Q17-27 29-20L56-7Q60-1 48 5L-10 32Q-23 34-35 24L-50 14Z" opacity=".33" fill="#192d43"/>
+      <path d="M-48-2L-13 15 48-13V2L-12 30-48 13Z" fill="#203146"/>
+      <g transform="skewY(-26.5)">
+        <ellipse cx="1" cy="21" rx="8" ry="11" fill="#142032"/>
+        <ellipse cx="36" cy="21" rx="8" ry="11" fill="#142032"/>
+        <ellipse cx="2" cy="22" rx="4" ry="6" fill="#9cabb9"/>
+        <ellipse cx="37" cy="22" rx="4" ry="6" fill="#9cabb9"/>
+      </g>
+      <path d="M-48-3L9-31Q15-34 23-30L46-18Q51-14 47-11L-10 17Q-14 19-20 15L-48 2Z" fill="currentColor"/>
+      <path d="M-48-3L-13 15 48-15V-2L44 0Q40-12 29 6L9 16Q3 5-6 24L-13 28-48 11Z" fill="currentColor"/>
+      <path d="M-13 15L48-15V-2L44 0Q40-12 29 6L9 16Q3 5-6 24L-13 28Z" fill="#203454" opacity=".35"/>
+      <path d="M-48-3L-13 15V28L-48 11Z" fill="#1c3347" opacity=".14"/>
+      <path d="M-41-6L-26-26-3-37 21-26 34-11-12 11Z" fill="#18344d"/>
+      <path d="M-39-7L-26-24-3-13-13 7Z" fill="#4b6787"/>
+      <path d="M-26-26L-4-38 21-26-2-14Z" fill="currentColor"/>
+      <path d="M-26-26L-4-38 21-26-2-14Z" fill="white" opacity=".26"/>
+      <path d="M-9 6L-1-11 7-15 9-3ZM12-5L10-16 20-21 29-13Z" fill="#7192b3"/>
+      <path d="M-42 4L-19 16" stroke="#25354d" stroke-width="4"/>
+      <path d="M-46 2L-37 7M-25 13L-16 18" stroke="#e4523f" stroke-width="4"/>
+      <path d="M-35 13L-27 17M43-10L48-13" stroke="#fff8d9" stroke-width="3"/>
+      <path d="M13 0L18-2M-7 10L-2 8" stroke="#e2e9ee" stroke-width="1.4"/>
+    </g>
+    <path id="lane" d="M-30 15L615-307.5"/>
+  </defs>
+  <rect width="580" height="295" fill="#e3e4df"/>
+  <rect width="580" height="295" fill="url(#tiles)"/>
+  <path d="M-20 95L240-35H-20ZM635 113L210 326H635Z" fill="#c4d5c6"/>
+  <use href="#block" x="35" y="-8"/>
+  <use href="#tree" x="40" y="62"/>
+  <use href="#tree" x="91" y="39"/>
+  <use href="#tree" x="149" y="12"/>
+  <use href="#lane" y="241" stroke="#faf8f1" stroke-width="248"/>
+  <use href="#lane" y="241" stroke="#8592a2" stroke-width="235"/>
+  <use href="#lane" y="287" stroke="#6c7c91" stroke-width="148"/>
+  <use href="#lane" y="122" stroke="#f3f4f5" stroke-width="2"/>
+  <use href="#lane" y="205" stroke="#e1e4e7" stroke-width="13"/>
+  <use href="#lane" y="209" stroke="#aebbc7" stroke-width="5"/>
+  <use href="#lane" y="218" stroke="#ffcc77" stroke-width="2.6"/>
+  <use href="#lane" y="288" stroke="#fff" stroke-width="3" stroke-dasharray="23 16"/>
+  <use href="#lane" y="359" stroke="#fff" stroke-width="2"/>
+  <use href="#car" color="#e2aa48" transform="translate(155 85) scale(-.81 .81)"/>
+  <use href="#car" color="#e7edf6" transform="translate(442 34) scale(.82)"/>
+  <use href="#car" color="#324665" transform="translate(35 235) scale(.91)"/>
+  <g transform="translate(261 188) rotate(-26.565)">
+    <path d="M0 0L118-45Q146 0 118 45Z" fill="#afdfff" opacity=".53"/>
+    <path d="M40-17Q51 0 40 17M78-31Q97 0 78 31M118-45Q146 0 118 45" stroke="#f3fbff" stroke-width="2.5"/>
+  </g>
+  <use href="#car" color="#4084e9" transform="translate(215 216) scale(1.28)"/>
+  <path d="M208 164V118L237 102H272" stroke="#fff" stroke-width="2"/>
+  <circle cx="208" cy="164" r="4" fill="#fff"/>
+  <rect x="237" y="86" width="54" height="29" rx="5" fill="#20364e"/>
+  <text x="264" y="107" fill="#fff" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="18">c23</text>
+  <g transform="translate(455 91)">
+    <path d="M-23-6V-20M22 16V2" stroke="#364757" stroke-width="4"/>
+    <path d="M-30-29L30 1V13L-30-17Z" fill="#fff4dd"/>
+    <path d="M-29-23L29 6" stroke="#e57635" stroke-width="11" stroke-dasharray="11 9"/>
+  </g>
+  <use href="#cone" x="402" y="113"/>
+  <use href="#cone" x="428" y="116"/>
+  <use href="#cone" x="453" y="119"/>
+  <use href="#tree" x="395" y="241"/>
+  <use href="#tree" x="440" y="214"/>
+  <use href="#tree" x="552" y="160"/>
+  <use href="#block" transform="translate(522 271) scale(1.13)"/>
+  <use href="#tree" x="452" y="297"/>
+  <use href="#tree" x="303" y="282"/>
 </svg>

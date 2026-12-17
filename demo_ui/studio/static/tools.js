@@ -96,9 +96,15 @@ function recordings() {
 }
 function stats() {
   const ev = S.cat.evaluations;
+  // Pick a complete pair from one experiment. Older installations keep their defaults.
+  const [left, right] = [
+    ['c23_73100_pure.json', 'ppo_73100_pure.json'],
+    ['c23_10000_pure.json', 'c23_10000_shield.json'],
+  ].find((pair) => pair.every((name) => ev.includes(name))) ||
+    ['baseline_c23_pure.json', 'baseline_ppo_pure.json'];
   return `<section class="paper stats">
  <div class="row"><h2>Kết quả đánh giá đã lưu</h2><span>evaluation/results</span></div>
- <div class="fields">${picker('left', ev, S.left || 'baseline_c23_pure.json')}${picker('right', ev, S.right || 'baseline_ppo_pure.json')}</div>
+ <div class="fields">${picker('left', ev, S.left || left)}${picker('right', ev, S.right || right)}</div>
  <div id="results">Đang đọc các chuyến…</div>
  <details><summary>Đường huấn luyện từ nhật ký JSONL</summary><div class="sampleRow">
  ${picker('log', S.cat.logs)}<label class="btn">Mở tệp<input id="logFile" type="file" accept=".jsonl" hidden></label></div>
@@ -165,7 +171,8 @@ function showLog(rows) {
   )}${picker(
     'loss',
     keys,
-    keys.find((k) => k.includes('loss')),
+    keys.find((k) => k === 'train_mean' || k.includes('loss')) ||
+      keys.find((k) => !['step', 'update', 'env_steps'].includes(k)),
   )}</div><div id="trend"></div>`;
   function update() {
     const x = $('#axis').value,
@@ -175,8 +182,11 @@ function showLog(rows) {
       $('#trend').textContent = 'Hai cột không có giá trị chung.';
       return;
     }
+    // Two aligned series only for pre-aggregated validation intervals.
+    const paired = ['step', 'update'].includes(x) && y === 'train_mean' &&
+      data.every((r) => Number.isFinite(r.validation));
     const xs = data.map((r) => r[x]),
-      ys = data.map((r) => r[y]);
+      ys = paired ? data.flatMap((r) => [r[y], r.validation]) : data.map((r) => r[y]);
     const x0 = Math.min(...xs),
       x1 = Math.max(...xs),
       lo = Math.min(...ys),
@@ -190,26 +200,29 @@ function showLog(rows) {
       });
     const ticks = (a, b) => (a === b ? [a] : [a, a + (b - a) / 2, b]);
     $('#trend').innerHTML =
-      `<svg viewBox="0 0 900 181" role="img" aria-label="${esc(y)} theo ${esc(x)}" style="width:100%; font-size:12px;fill:#52696d;cursor:crosshair">
+      `<svg viewBox="0 0 900 181" role="img" aria-label="${esc(y)} theo ${esc(x)}" style="width:100%; font-size:12px;fill:var(--muted);cursor:crosshair">
       ${ticks(lo, hi)
         .map(
           (v) =>
-            `<path d="M84 ${yy(v)}H856" stroke="#dbe6e4"/><text x="76" y="${yy(v) + 4}" text-anchor="end">${tick(v)}</text>`,
+            `<path d="M84 ${yy(v)}H856" stroke="var(--line)"/><text x="76" y="${yy(v) + 4}" text-anchor="end">${tick(v)}</text>`,
         )
         .join('')}
       ${ticks(x0, x1)
         .map((v) => `<text x="${xx(v)}" y="172" text-anchor="middle">${tick(v)}</text>`)
         .join('')}
-      <polyline fill="none" stroke="#36766e" stroke-width="1.7" points="${data.map((r) => [xx(r[x]), yy(r[y])]).join(' ')}"/>
-      <circle r="4" fill="#874d18" stroke="#fff" stroke-width="1.5"/></svg>
-      <div class="row"><span>${data.length} bản ghi · Chỉ vào đường để đọc giá trị</span><b></b></div>`;
+      <polyline fill="none" stroke="var(--positive)" stroke-width="1.7" points="${data.map((r) => [xx(r[x]), yy(r[y])]).join(' ')}"/>
+      ${paired ? `<polyline fill="none" stroke="var(--negative)" stroke-width="2" stroke-dasharray="6 3" points="${data.map((r) => [xx(r[x]), yy(r.validation)]).join(' ')}"/>` : ''}
+      <circle r="4" fill="var(--intervention)" stroke="#fff" stroke-width="1.5"/></svg>
+      <div class="row"><span>${paired ? '<span style="color:var(--positive)">━ Học · TB theo khoảng</span> &nbsp; <span style="color:var(--negative)">┄ Xác thực</span>' : data.length + ' bản ghi · Chỉ vào đường để đọc giá trị'}</span><b></b></div>`;
     const plot = $('#trend svg'),
       dot = plot.querySelector('circle'),
       text = $('#trend b');
     function pick(row) {
       dot.setAttribute('cx', xx(row[x]));
       dot.setAttribute('cy', yy(row[y]));
-      text.textContent = x + ' = ' + tick(row[x]) + '   ·   ' + y + ' = ' + tick(row[y]);
+      text.textContent = paired
+        ? `Mốc ${tick(row[x])} · Học ${tick(row[y])} · Xác thực ${tick(row.validation)}`
+        : x + ' = ' + tick(row[x]) + '   ·   ' + y + ' = ' + tick(row[y]);
     }
     pick(data[data.length - 1]);
     plot.onpointermove = (e) => {
@@ -217,7 +230,7 @@ function showLog(rows) {
       let best = Infinity,
         selected = data[0];
       for (const r of data) {
-        const d = (pos.x - xx(r[x])) ** 2 + (pos.y - yy(r[y])) ** 2;
+        const d = (pos.x - xx(r[x])) ** 2 + (paired ? 0 : (pos.y - yy(r[y])) ** 2);
         if (d < best) {
           best = d;
           selected = r;
@@ -243,7 +256,7 @@ async function compare() {
       a.seeds.every((x) => x != null) &&
       JSON.stringify(a.seeds) === JSON.stringify(b.seeds);
   const bar = (x, i) =>
-    `<div class="evalBar"><i style="width:${Math.max(0, Math.min(100, x * 100))}%;background:${i ? '#8caa9b' : '#386d72'}"></i></div>${pct(x, 2)}`;
+    `<div class="evalBar"><i style="width:${Math.max(0, Math.min(100, x * 100))}%;background:${i ? '#9078b2' : 'var(--positive)'}"></i></div>${pct(x, 2)}`;
   el.innerHTML = `<table><thead><tr><th>Chỉ số</th>${list.map((d) => `<th>${esc(d.source.replace('.json', ''))}</th>`).join('')}</tr></thead>
  <tbody>${['finish', 'route', 'crash', 'out'].map((key, i) => `<tr><td>${['Về đích', 'Hoàn thành tuyến', 'Sự cố tổng hợp', 'Ra khỏi đường'][i]}</td>${list.map((x, j) => `<td>${bar(x.summary[key], j)}</td>`).join('')}</tr>`).join('')}</tbody></table>
  <p class="hint">${paired ? 'Trùng ' + a.seeds.length + ' mã và giới hạn ' + a.horizon + ' bước.' : 'Khác hoặc thiếu mã / giới hạn bước. Không so sánh ghép cặp.'} Kết quả lưu sẵn. Cần kiểm tra phiên bản, trọng số và điều kiện của từng lần chạy.</p>

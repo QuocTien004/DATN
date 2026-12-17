@@ -2,7 +2,17 @@
 
 **Có thể dùng bản ghi trên máy Windows đã kiểm tra.** Chạy Live đã được kiểm tra với MetaDrive và Tesla T4 trên Colab2. Máy Windows hiện tại chưa được xác nhận đủ tài nguyên để chạy Live trong buổi bảo vệ. Nên dùng bản ghi khi chưa chạy thử thành công trên chính máy chiếu.
 
-## Phiên bản và bằng chứng
+## Cập nhật bản c23 có xác thực
+
+Bản 156d63d6 đi kèm World Model 5.000 bước. Đã kiểm tra trên Colab2 T4 ở mã 52991, mật độ 0,20 và xác suất tai nạn 1,00. Thử tiến một bước, chạy, dừng tại t = 70, giữ cùng bản chụp qua các trang 03–07, thử thay c[22] ở nhánh riêng, kiểm tra lệnh trước rồi chạy lại và phát lại. Khung cảnh, dữ liệu trung gian và lệnh thực thi trùng khi đọc bước 70 từ bản ghi 77 bước. Bản ghi được dừng thủ công. Đây là minh chứng giao diện trong Chương 4.
+
+Trên Chrome ở 1366 × 768 và 1920 × 1080, Studio đã nạp đúng mã băm, phát lại bước 70 trùng dữ liệu Live, kiểm tra 11 trang, suy luận mẫu trên CPU và hiển thị ba cặp đường học và xác thực. Lệnh `python -m pytest -q tests` chạy thành công 189 bài và 20 kiểm tra con. Có một cảnh báo ngừng hỗ trợ từ thư viện.
+
+Trong đợt T4 riêng gồm 80 lượt, hai chính sách chạy trên 73100–73119, cùng giới hạn 1.400 bước và cùng điều kiện khiên. Tắt khiên, c23 về đích 12/20 và PPO về đích 8/20. Bật khiên, cả hai cùng 14/20. Hai mươi mã có số đo ban đầu trùng giữa bốn lượt nhưng chỉ bốn mã có cả ảnh đầu trùng từng byte. So sánh theo mã, không đồng nhất với phát lại đầu vào giống hệt. Bảng 3.8 của khóa luận ghi chi tiết. Gói c23 Val chỉ chứa số liệu của lần cập nhật này và hai tệp c23 trên 10000–10019.
+
+Các phép đo hiệu năng và so khớp dưới đây thuộc lần kiểm tra cũ với 5a2ca7c3. Chưa kiểm chứng Live trên Windows với bản 156d63d6.
+
+## Phiên bản và bằng chứng của lần thử trước
 
 - `git ls-remote origin refs/heads/main` và HEAD của nhánh làm việc Bao cùng trỏ tới `8f9e3800f12bedb0c990241fd114191b57b796e6`. Phép thử dùng thêm thay đổi sẵn có ở máy, bao gồm chính sách và Shield. Không coi đó là bản Git sạch. Đối chiếu độc lập dùng cùng mã điều khiển tại máy. Thay đổi của Studio trong Shield chỉ ghi điều kiện từ nhánh đang chạy. Hai thiết lập hành lang 2,25 m và thời gian bám 0,55 s đã có trước khi thêm phép ghi.
 - Đọc checkpoint gốc của nhóm từ `DoAn/final/worldmodel-metadrive.zip`. Bản thử T4 mang tên `c23.pt`. SHA-256 `5a2ca7c39c850a8b09bbd19c07e01d5f1ee7a0e599896781ab1f563380a39110`. Không cập nhật trọng số. Không huấn luyện lại.
@@ -54,9 +64,8 @@ RSS là bộ nhớ tiến trình thử còn giữ mô hình và biến đối ch
 ## Phạm vi khoa học và tài liệu
 
 - Bốn tệp `logs/lich_su` là bản sao nguyên nội dung nhật ký đã lưu của nhóm. Tệp WM có 251 dòng, c23 critic-guided 2000 dòng, hard-finetune 34 dòng và PPO 102 dòng. Không gán các log này cho checkpoint đang mở. Biểu đồ dùng đúng cặp trường số do người dùng chọn. Các tệp đánh giá trong `evaluation/results` cũng là kết quả cũ. Không phát sinh bộ validation mới.
-- Chương 4 bản Word đang lưu mô tả ứng dụng cũ, đặc biệt phần dự báo thưởng/tiếp tục ở mục 4.1.2 và thao tác tua ở mục 4.2.1. Studio tách Replay khỏi Live và thu trực tiếp các trạng thái, không dùng đầu thưởng để quyết định. Tránh gọi ảnh chụp Gradio là màn hình Studio. Đợt sửa Word này giữ nguyên Chương 4.
 - Bản c23 có luật nội bộ ngay cả khi Shield tắt. Việc một số chỉ số hai hệ thống bằng nhau khi bật hỗ trợ không đủ căn cứ nói c23 + Shield vượt PPO + Shield. Các lượt kiểm tra Studio cũng không đánh giá khả năng lái xe ngoài mô phỏng.
 
 ## Tái kiểm tra
 
-Dùng gói nguồn, checkpoint và các bước ở [hướng dẫn](DEMO_STUDIO.md). Để chạy bộ test, cài môi trường đầy đủ của dự án cùng `requirements-ui.txt`, pytest và httpx, sau đó chạy `python -m pytest -q` ở thư mục gốc. Không có checkpoint sẽ bỏ qua bài so trọng số thật. Kịch bản Playwright trong gói bằng chứng chỉ dùng trên máy chủ thử riêng vì có lệnh Dừng và Reset. Các script kiểm tra Colab được giữ theo phiên gốc. Muốn lặp với cùng seed cần dùng 52991 thay lựa chọn ngẫu nhiên và trỏ đến đúng hai thư mục lượt chạy mới. Không chạy lại quy trình huấn luyện.
+Dùng gói nguồn, checkpoint và các bước ở [hướng dẫn](DEMO_STUDIO.md). Để chạy bộ test, cài môi trường đầy đủ của dự án cùng `requirements-ui.txt`, pytest và httpx, sau đó chạy `python -m pytest -q tests` ở thư mục gốc. Không có checkpoint sẽ bỏ qua bài so trọng số thật. Kịch bản Playwright trong gói bằng chứng chỉ dùng trên máy chủ thử riêng vì có lệnh Dừng và Reset. Các script kiểm tra Colab được giữ theo phiên gốc. Muốn lặp với cùng seed cần dùng 52991 thay lựa chọn ngẫu nhiên và trỏ đến đúng hai thư mục lượt chạy mới. Không chạy lại quy trình huấn luyện.

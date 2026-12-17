@@ -57,7 +57,13 @@ def first_intervention(reader):
 
 def catalog(checkpoints, output):
     models = files(checkpoints, "*.pt")
-    models.sort(key=lambda n: ("warmup_c23.pt" not in n, "c23" not in n, n))
+    # Prefer the validation-selected bundle. Keep historical runs selectable.
+    models.sort(key=lambda n: (
+        Path(n).name != "c23_best_val.pt",
+        "warmup_c23.pt" not in n,
+        "c23" not in n,
+        n,
+    ))
     return dict(
         models=models,
         sensors=SENSORS,

@@ -306,8 +306,8 @@ const sup = (n) =>
 const arr = (d) => (d?.shape ? values(d) : Array.from(d || []));
 function tile(n) {
   let out = '',
-    front = ['#d2e9e5', '#e7edd2', '#f4e3cb'][n.kind],
-    side = ['#80aca8', '#acbc85', '#cfac74'][n.kind];
+    front = ['#dce9fa', '#ffedcc', '#ece6fa'][n.kind],
+    side = ['#85a7d0', '#d6a35b', '#aea0cf'][n.kind];
   const picture = typeof n.data === 'string';
   const a = picture ? [] : arr(n.data);
   const max = Math.max(0.0001, ...a.map(Math.abs));
@@ -325,18 +325,19 @@ function tile(n) {
     for (let i = 0; i < Math.min(a.length, size * rows); i++) {
       const gap = 63 / size,
         h = 37 / rows;
-      body += `<rect x="${(a.length > 100 ? -34 : -26) + (i % size) * gap}" y="${(a.length > 100 ? -34 : -42) + Math.floor(i / size) * h}" width="${gap - 1.1}" height="${h - 1.1}" rx=".8" fill="${a[i] < 0 ? '#a16436' : '#286a6a'}" opacity="${0.15 + (0.85 * Math.abs(a[i])) / max}"/>`;
+      const sign = a[i] === 0 ? 'neutral' : a[i] < 0 ? 'negative' : 'positive';
+      body += `<rect x="${(a.length > 100 ? -34 : -26) + (i % size) * gap}" y="${(a.length > 100 ? -34 : -42) + Math.floor(i / size) * h}" width="${gap - 1.1}" height="${h - 1.1}" rx=".8" fill="var(--${sign})" opacity="${0.15 + (0.85 * Math.abs(a[i])) / max}"/>`;
     }
   return out + body;
 }
 function edge(a, b, via) {
-  const x = a.x + 48,
+  const x = a.x + 58,
     y = a.y - 20,
-    u = b.x - 48,
+    u = b.x - 50,
     v = b.y - 20;
-  if (a.x === b.x) return `M${a.x} ${a.y + 54}V${b.y - 63}`;
+  if (a.x === b.x) return `M${a.x} ${a.y + 57}V${b.y - 63}`;
   if (via)
-    return `M${a.x + 51} ${a.y - 19} L${a.x + 73} ${a.y - 19} Q${a.x + 84} ${a.y - 19} ${a.x + 84} ${a.y - 5} V${a.y + 54} Q${a.x + 84} ${a.y + 63} ${a.x + 94} ${a.y + 63} H${b.x - 95} Q${b.x - 80} ${a.y + 63} ${b.x - 80} ${a.y + 48} V${b.y - 7} Q${b.x - 80} ${v} ${b.x - 65} ${v} H${u}`;
+    return `M${x} ${a.y - 19} L${a.x + 73} ${a.y - 19} Q${a.x + 84} ${a.y - 19} ${a.x + 84} ${a.y - 5} V${a.y + 54} Q${a.x + 84} ${a.y + 63} ${a.x + 94} ${a.y + 63} H${b.x - 95} Q${b.x - 80} ${a.y + 63} ${b.x - 80} ${a.y + 48} V${b.y - 7} Q${b.x - 80} ${v} ${b.x - 65} ${v} H${u}`;
   return `M${x} ${y} C${(x + u) / 2} ${y} ${(u + x) / 2} ${v} ${u} ${v}`;
 }
 function detail(n, nodes, edges, r) {
@@ -372,7 +373,7 @@ function detail(n, nodes, edges, r) {
  ${info(a && a.length <= 4 ? 'Giá trị' : 'Khoảng', esc(v))}
  ${info('Chuyển đến', names(0) || end[n.id] || '—')}
  ${n.id === 'old' ? info('aₜ₋₁', pair(r.trace.prev)) : ''}
- ${a ? '<canvas id="heat" height="82" width="400"></canvas><div class="row hint">Nâu (−) · xanh (+) <button id="array" class="flat">Xem số</button></div>' : `<div class="pixelpeek"><img alt="Khung ảnh đầu vào" class="pixels" src="${img(t)}"><button id="pixel" class="quiet">Xem pixel</button></div>`}`;
+ ${a ? '<canvas id="heat" height="82" width="400"></canvas><div class="row hint"><span class="heat-key negative">Âm</span><span class="heat-key neutral">0</span><span class="heat-key">Dương</span><button id="array" class="flat">Xem số</button></div>' : `<div class="pixelpeek"><img alt="Khung ảnh đầu vào" class="pixels" src="${img(t)}"><button id="pixel" class="quiet">Xem pixel</button></div>`}`;
 }
 export function diagram(r) {
   const [nodes, edges] = graph(r);
@@ -383,15 +384,15 @@ export function diagram(r) {
   return `<div class="diagram layout"><section class="paper board"><div class="row"><h2>${['Thu nhận quan sát', 'Hai nhánh RSSM', '', 'Tạo lệnh và đọc giá trị'][S.page - 2]}</h2><div class="group">
  ${button('out', '', 'zoom-out', 'flat')}${button('in', '', 'zoom-in', 'flat')}${button('slow', 'Phát chậm', 'play', 'quiet')}</div></div>
  <div class="drawing"><svg viewBox="0 0 830 318" role="group" aria-label="Sơ đồ của bước đang chọn" style="min-width:${S.zoom * 100}%">
- <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#618987"/></marker></defs>
+ <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--wire)"/></marker></defs>
  ${edges.map(([i, j, v]) => `<path class="wire" data-to="${j}" d="${edge(nodes[i], nodes[j], v)}" marker-end="url(#arrow)"/>`).join('')}
  ${nodes
    .map(
      (
        n,
      ) => `<g role="button" aria-label="${n.name}" tabindex="0" data-node="${n.id}" transform="translate(${n.x},${n.y})" class="node ${n === selected ? 'selected' : ''}">
- <rect class="highlight" x="-45" y="-58" width="91" height="74" rx="9"/>${tile(n)}
- <text y="28">${n.name}</text><text class="shape" y="47">${n.shape}</text></g>`,
+ <rect class="highlight" x="-45" y="-59" width="101" height="72" rx="7"/>${tile(n)}
+ <text y="32">${n.name}</text><text class="shape" y="51">${n.shape}</text></g>`,
    )
    .join('')}</svg></div>
  <div id="story" class="hint">Chọn khối để xem chi tiết. Ô màu biểu diễn một phần dữ liệu. ${S.v.playing ? 'Tạm dừng để phát chậm.' : ''}</div>
@@ -447,8 +448,12 @@ export function enableGraph(r) {
     const cols = a.length === 1024 ? 32 : Math.min(64, a.length);
     const w = canvas.width / cols,
       h = canvas.height / Math.ceil(a.length / cols);
+    const palette = getComputedStyle(canvas);
+    const negative = palette.getPropertyValue('--negative').trim();
+    const positive = palette.getPropertyValue('--positive').trim();
+    const neutral = palette.getPropertyValue('--neutral').trim();
     a.forEach((v, i) => {
-      ctx.fillStyle = v < 0 ? '#ad6b36' : '#227971';
+      ctx.fillStyle = v === 0 ? neutral : v < 0 ? negative : positive;
       ctx.globalAlpha = 0.09 + (0.91 * Math.abs(v)) / max;
       ctx.fillRect((i % cols) * w, Math.floor(i / cols) * h, Math.max(1, w - 1), Math.max(1, h - 0.6));
     });
@@ -516,7 +521,7 @@ export function enableGraph(r) {
             width: 10,
             height: 10,
             rx: 2,
-            fill: '#14695f',
+            fill: 'var(--primary)',
           }))
             dot.setAttribute(k, v);
           flight.append(dot);

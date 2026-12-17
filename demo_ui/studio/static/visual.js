@@ -64,7 +64,7 @@ function live(r) {
  <div class="row hint"><span>Mật độ ${num(cfg.density ?? cfg.traffic_density, 2)} &nbsp; · &nbsp; Tai nạn ${num(cfg.accident ?? cfg.accident_prob, 2)}</span><span>Giới hạn ${esc(cfg.horizon)} bước</span></div>
  </section>
  <section class="paper telemetry">
- <div class="row"><h2>${ico('gauge')} Tốc độ</h2><span class="textstate ${crash || f.out_of_road ? 'warn' : ''}">${status}</span></div>
+ <div class="row"><h2>${ico('gauge')} Tốc độ</h2><span class="textstate ${crash || f.out_of_road ? 'incident' : !r || r.truncated ? 'idle' : ''}">${status}</span></div>
  <div class="speed">${num(r?.speed, 1)} <small>km/h</small></div>
  <hr><h3>Lệnh thực thi tại t</h3>
  ${action ? line('Lái', action[0]) + line('Ga/phanh', action[1]) : '<p>Chưa thực thi hành động.</p>'}
@@ -96,6 +96,7 @@ function strip(r) {
 function bridge(r) {
   const t = r.trace,
     m = model(),
+    maxMagnitude = Math.max(1e-8, ...t.ctrl.map(Math.abs)),
     idx = S.sensor ?? 19;
   return `<div class="layout bridge"><section class="paper sensorList">
  <div class="row"><h2>Vector điều khiển</h2><span>23 số đo · float32</span></div>
@@ -129,7 +130,7 @@ function bridge(r) {
  ${info('Sau chuẩn hóa', num((r.state[idx] - m.mean[idx]) / m.std[idx], 5))}
  ${info('Vào Actor', num(t.ctrl[idx], 5))}
  <p class="hint">${idx >= 19 ? 'Actor chặn riêng c[19…22] trong [−2,5; 2,5].' : 'Không chặn sau chuẩn hóa ở chiều này.'} Encoder nhận giá trị gốc.</p>
- <div class="vector">${t.ctrl.map((x, i) => `<i title="c[${i}] · ${num(x)}" class="${i === idx ? 'sel' : ''}" style="--len:${Math.min(100, Math.abs(x) * 30)}%;--sign:${x < 0 ? '#b07a48' : '#4a8e85'}"></i>`).join('')}</div>
+ <div class="vector" role="img" aria-label="Giá trị vào Actor, số dương hướng lên và số âm hướng xuống">${t.ctrl.map((x, i) => `<i title="c[${i}] · ${num(x)}" class="${i === idx ? 'sel' : ''} ${x === 0 ? 'neutral' : x < 0 ? 'negative' : 'positive'}" style="--len:${(Math.abs(x) / maxMagnitude) * 50}%"></i>`).join('')}</div>
  <button class="wide quiet" id="features">Xem đầu vào Actor · ${values(t.tensors.features).length} số</button></section></div>`;
 }
 function safety(r) {
@@ -142,7 +143,7 @@ function safety(r) {
   const card = (title, v) =>
     `<div><h3>${title}</h3>${v ? line('Lái', v[0]) + line('Ga/phanh', v[1]) : 'Thiếu dữ liệu'}</div>`;
   return `<div class="shieldlayout"><section class="paper compare">${card('Lệnh Actor', a)}<div class="arrow">${ico('arrow-right', 23)}</div>
- <div class="shieldIcon">${ico('shield-check', 30)}<b>${enabled ? 'Safety Shield' : 'Đã tắt'}</b><small>${r.changed ? 'Đã thay đổi lệnh' : enabled ? 'Giữ nguyên' : 'Truyền thẳng'}</small></div>
+ <div class="shieldIcon${r.changed ? ' changed' : ''}">${ico('shield-check', 30)}<b>${enabled ? 'Safety Shield' : 'Đã tắt'}</b><small>${r.changed ? 'Đã thay đổi lệnh' : enabled ? 'Giữ nguyên' : 'Truyền thẳng'}</small></div>
  <div class="arrow">${ico('arrow-right', 23)}</div>${card('Gửi đến MetaDrive', b)}</section>
  <div class="layout effects"><section class="paper">
  <div class="row"><h2>Điều kiện tại t</h2>${button('limits', 'Ngưỡng', 'sliders-horizontal', 'flat')}</div>

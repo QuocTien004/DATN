@@ -2,7 +2,9 @@
 
 **Mở trên máy bảo vệ** — Giải nén nguyên thư mục, nhấp đúp `Demo_Studio.cmd`. Trình duyệt mở `http://127.0.0.1:7861`. Giữ cửa sổ dòng lệnh trong khi dùng. Một máy chủ phục vụ một phiên dùng chung. Chỉ mở một tab điều khiển.
 
-**Lối vào nhanh trên CPU** — Chọn **Phát lại → T4_52991 → Can thiệp đầu**. Trang Safety Shield dừng ở `t = 69 → 70`. Chọn Mô phỏng, Quan sát hoặc World Model bên trái để xem đúng bước này. Bản ghi gồm 75 bước thật từ MetaDrive trên Tesla T4. Đã dừng bằng tay để kiểm tra giao diện. Không dùng đoạn ngắn này để tính tỷ lệ thành công.
+**Lối vào nhanh trên CPU** — Chọn **Phát lại → VAL_T4_52991 → Can thiệp đầu**. Trang Safety Shield dừng ở `t = 70 → 71`. Chọn Mô phỏng, Quan sát hoặc World Model bên trái để xem đúng bước này. Bản ghi gồm 77 bước thật từ MetaDrive trên Tesla T4. Đã dừng bằng tay để kiểm tra giao diện. Không dùng đoạn ngắn này để tính tỷ lệ thành công.
+
+**Khi lấy mã từ nhánh Bao** — Gói dữ liệu thử riêng `Studio_du_lieu_Val.zip` chứa `demo_runs/VAL_T4_52991`, 6 tệp kết quả trong `evaluation/results` và 3 nhật ký tổng hợp trong `logs/c23_val`. Giải nén ở thư mục chứa `Demo_Studio.cmd`. Gói này đủ để thử Phát lại và Đối chứng trên CPU. Nếu chưa có gói, Studio hiển thị các kết quả trước đó có sẵn trong bản Git. Chạy Live hoặc Thử đầu vào cần thêm checkpoint tin cậy của nhóm theo mục 1.
 
 ## 1. Chuẩn bị máy
 
@@ -38,9 +40,11 @@ Với Live, dùng môi trường đã cài PyTorch, `requirements.txt` và `requ
 
 ### Các tệp cần có
 
-- Checkpoint đã dùng ở `checkpoints/critic_warmup/continuous_seed0_refit_warmup_c23.pt`. Tên tạm trên T4 là `c23.pt`. Cùng SHA-256 `5a2ca7c39c850a8b09bbd19c07e01d5f1ee7a0e599896781ab1f563380a39110`. Tệp này có World Model nhúng sẵn. Để trống mục WM rời. Chỉ nạp tệp .pt tin cậy của nhóm vì bộ nạp dự án dùng PyTorch với `weights_only=False`.
+- Bản dùng trong Chương 3 và Chương 4 đặt tại `checkpoints/c23_best_val.pt`. SHA-256 `156d63d6108dc74a3c0facfc8a55af53e65cb9352f970c10d151a1139c15cdf2`. Actor khởi tạo 1, cập nhật 2.000, dùng World Model nhúng tại bước 5.000. Để trống mục WM rời. Studio ưu tiên tên tệp này khi mở phiên mới. Kiểm tra mã băm trên giao diện trước khi chạy. Chỉ nạp tệp tin cậy của nhóm.
+- Bản ghi `VAL_T4_52991` dùng c23 mới. Lần can thiệp đầu tại t = 70 có lệnh dọc −0,04973 đổi thành −1. Bộ trọng số cũ 5a2ca7c3 và bản ghi `T4_52991` thuộc lần thử trước. Tên gần giống nhau nên cần kiểm tra thêm mã băm.
+- Trang Đối chứng dùng các tệp `*_73100_*.json` để so hai chính sách cùng trạng thái khiên. Hai tệp `c23_10000_*.json` lưu kết quả kiểm thử của c23 trên 10000–10019. Nhật ký trong `logs/c23_val` gồm ba bảng 01_WM, 02_Critic và 03_Actor. Chọn `train_mean` để xem hai đường tại 21 mốc. Mỗi giá trị học là trung bình các lần ghi từ sau mốc trước đến mốc hiện tại. Đường xác thực lấy số đo gốc. Mốc đầu là cập nhật 1. Actor dùng MSE, trục tung của Studio tuyến tính.
 - Kiến trúc Studio hỗ trợ c23 dạng `observed`, ảnh 64 × 64 × 3, RSSM phân loại và hai lệnh. Không chọn PPO, actor 19D hay WM đơn lẻ làm checkpoint c23. Trình nạp kiểm tra metadata và trọng số. Checkpoint chỉ chứa Actor-Critic phải đi với WM tương thích.
-- Với bản Git, trọng số và `demo_runs` được bỏ qua. Có thể **Nhập bản ghi ZIP** ở Phát lại, hoặc chép cả thư mục một lượt đã ghi vào `demo_runs`. Bản nhập được cấp tên mới. Trong gói bàn giao, mẫu `T4_52991` đã đặt sẵn.
+- Với bản Git, trọng số và `demo_runs` được bỏ qua. Có thể **Nhập bản ghi ZIP** ở Phát lại, hoặc chép cả thư mục một lượt đã ghi vào `demo_runs`. Bản nhập được cấp tên mới. Trong gói bàn giao, mẫu `VAL_T4_52991` đã đặt sẵn.
 - Gradio vẫn ở `python scripts/demo_ui.py` và [hướng dẫn cũ](DEMO_UI.md). Dùng `requirements-ui.txt` trong môi trường thích hợp. Dừng Live trong ứng dụng trước khi mở một ứng dụng Live khác.
 
 ## 2. Điều khiển phiên

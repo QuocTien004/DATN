@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 from demo_ui.recording import EpisodeWriter, export_episode, import_episode, sha256
-from demo_ui.studio.server import Studio
+from demo_ui.studio.server import Studio, catalog
 from demo_ui.studio.simulation import config
 from demo_ui.studio.trace import inputs, picture
 from evaluation.safety_shield import AdaptiveTrafficAvoidanceShield
@@ -30,6 +30,20 @@ def sample():
 
 
 class ConfigTests(unittest.TestCase):
+    def test_selected_bundle_precedes_legacy_and_legacy_remains_available(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            legacy = root / "old_warmup_c23.pt"
+            legacy.touch()
+            (root / "c23_other.pt").touch()
+            self.assertEqual(catalog(root, root)["models"][0], legacy.name)
+            selected = root / "c23_best_val.pt"
+            selected.touch()
+            self.assertEqual(
+                catalog(root, root)["models"],
+                [selected.name, legacy.name, "c23_other.pt"],
+            )
+
     def test_rng_and_control(self):
         with patch("demo_ui.studio.simulation.secrets.randbelow", return_value=733):
             self.assertEqual(config(dict(random=True))["seed"], 734)
