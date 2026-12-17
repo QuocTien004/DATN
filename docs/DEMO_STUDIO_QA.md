@@ -4,6 +4,8 @@
 
 ## Cập nhật bản c23 có xác thực
 
+**Khi đổi nhật ký hoặc cặp đối chứng** — Trên Chrome, đã trì hoãn phản hồi thật của Critic rồi chuyển sang Actor. Biểu đồ cũ biến mất ngay khi chọn tệp. Phản hồi đến trễ không thay thế biểu đồ Actor. Đã kiểm tra thêm khi mở JSONL trên máy, khôi phục sau tệp rỗng, đổi nhanh cặp đánh giá và rời trang rồi quay lại. Có thể kiểm tra lại bằng cách làm chậm mạng trong công cụ nhà phát triển. Sau khi chọn `03_Actor.jsonl`, mốc cuối phải là 2.000 và sai số xác thực xấp xỉ 0,006618.
+
 Bản 156d63d6 đi kèm World Model 5.000 bước. Đã kiểm tra trên Colab2 T4 ở mã 52991, mật độ 0,20 và xác suất tai nạn 1,00. Thử tiến một bước, chạy, dừng tại t = 70, giữ cùng bản chụp qua các trang 03–07, thử thay c[22] ở nhánh riêng, kiểm tra lệnh trước rồi chạy lại và phát lại. Khung cảnh, dữ liệu trung gian và lệnh thực thi trùng khi đọc bước 70 từ bản ghi 77 bước. Bản ghi được dừng thủ công. Đây là minh chứng giao diện trong Chương 4.
 
 Trên Chrome ở 1366 × 768 và 1920 × 1080, Studio đã nạp đúng mã băm, phát lại bước 70 trùng dữ liệu Live, kiểm tra 11 trang, suy luận mẫu trên CPU và hiển thị ba cặp đường học và xác thực. Lệnh `python -m pytest -q tests` chạy thành công 189 bài và 20 kiểm tra con. Có một cảnh báo ngừng hỗ trợ từ thư viện.

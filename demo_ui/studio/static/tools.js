@@ -242,13 +242,32 @@ function showLog(rows) {
   $('#loss').onchange = $('#axis').onchange = update;
   update();
 }
-async function compare() {
+// A different selection (or a page change) invalidates the previous read.
+// Keep the chart and comparison independent, including reads from local files.
+const pendingReads = new WeakMap();
+async function displayLatest(target, read, render) {
+  const id = Symbol();
+  pendingReads.set(target, id);
+  const current = () => target.isConnected && pendingReads.get(target) === id;
+  target.textContent = 'Đang đọc dữ liệu…';
+  try {
+    const data = await read();
+    if (current()) render(data);
+  } catch (error) {
+    if (current()) target.textContent = 'Không thể hiển thị dữ liệu. ' + error.message;
+  }
+}
+function compare() {
   const el = $('#results');
   S.left = $('#left').value;
   S.right = $('#right').value;
-  const list = await Promise.all(
-    [S.left, S.right].map((n) => api('/evaluation?name=' + encodeURIComponent(n))),
+  return displayLatest(
+    el,
+    () => Promise.all([S.left, S.right].map((n) => api('/evaluation?name=' + encodeURIComponent(n)))),
+    (list) => showComparison(el, list),
   );
+}
+function showComparison(el, list) {
   const [a, b] = list,
     paired =
       a.horizon != null &&
@@ -384,19 +403,30 @@ export function wireTools({ cmd, go, refresh }) {
   } else if (S.page === 9) {
     $('#left').onchange = $('#right').onchange = compare;
     compare();
-    $('#logFile').onchange = async (e) => {
+    const log = $('#log');
+    const chart = $('#chart');
+    $('#logFile').onchange = (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      if (file.size > 20000000) throw Error('Chọn nhật ký dưới 20 MB.');
-      showLog(
-        (await file.text())
+      e.target.value = '';
+      log.querySelector('[data-local]')?.remove();
+      const local = new Option('Tệp trên máy · ' + file.name, '', false, true);
+      local.dataset.local = '';
+      local.disabled = true;
+      log.add(local);
+      displayLatest(chart, async () => {
+        if (file.size > 20000000) throw Error('Chọn nhật ký dưới 20 MB.');
+        return (await file.text())
           .trim()
           .split(/\r?\n/)
-          .map((x) => JSON.parse(x)),
-      );
+          .map((x) => JSON.parse(x));
+      }, showLog);
     };
-    $('#log').onchange = async () =>
-      showLog((await api('/log?name=' + encodeURIComponent($('#log').value)))[0]);
-    if (S.cat.logs.length) $('#log').onchange();
+    log.onchange = () => {
+      log.querySelector('[data-local]')?.remove();
+      const name = log.value;
+      return displayLatest(chart, async () => (await api('/log?name=' + encodeURIComponent(name)))[0], showLog);
+    };
+    if (S.cat.logs.length) log.onchange();
   }
 }
