@@ -1,15 +1,8 @@
 # Eval thử nghiệm observation23 và traffic shield
 
-Các tùy chọn này phục vụ kiểm chứng nhánh Tien. Baseline vẫn là BC model-state19.
-RL còn khóa, `exact_action_memory=false` mặc định. Không có checkpoint trong Git.
+Quy trình [c23](TRAINING_GUIDE.md) dùng `configs/env_metadrive.yaml` với `state_dim: 23`. Các thí nghiệm cũ dùng 19 số đo. Bốn số đo bổ sung được tính từ thông tin đối tượng của trình mô phỏng. Giữ nguyên số chiều và nguồn trạng thái của checkpoint.
 
-## Chọn đúng observation contract
-
-Mặc định môi trường giữ vector19. `env_cfg.state_dim: 23` mới nối thêm4 đặc
-trưng vật cản, giữ nguyên19 tọa độ đầu. Script eval chọn `state_dim` theo
-checkpoint và từ chối config ghi chiều khác. Không đổi metadata của checkpoint
-c19 để dùng state23. Nguồn vật cản là thông tin đối tượng simulator, không phải
-vật thể được mạng nhận diện từ ảnh.
+## Hợp đồng quan sát
 
 Checkpoint c23 đã audit dùng Actor `control_state_source=observed`, không có
 continuous RSSM. Dùng được cho eval BC có observation. Việc load thành công
@@ -21,11 +14,11 @@ Chạy từ root với môi trường đã setup theo [TRAINING_GUIDE](TRAINING_
 `ARTIFACTS/policy.pt` là placeholder cho checkpoint có đủ metadata và weights.
 
 ```bash
-python scripts/eval.py --checkpoint ARTIFACTS/policy.pt --device cpu \
-  --episodes 10 --start-seed 10000 --output OUTPUT/pure.json
+python scripts/c23_pipeline/04_evaluate_c23.py --checkpoint ARTIFACTS/policy.pt --device cpu \
+  --episodes 10 --start-seed 10000 --horizon 1000 --output OUTPUT/pure.json
 
-python scripts/eval.py --checkpoint ARTIFACTS/policy.pt --device cpu \
-  --episodes 10 --start-seed 10000 --safety-shield --output OUTPUT/shield.json
+python scripts/c23_pipeline/04_evaluate_c23.py --checkpoint ARTIFACTS/policy.pt --device cpu \
+  --episodes 10 --start-seed 10000 --horizon 1000 --safety-shield --output OUTPUT/shield.json
 ```
 
 Đây là lệnh có trong source, chưa phải lượt benchmark mới đã chạy. Dùng output
@@ -46,8 +39,11 @@ trong `shield_interventions`. Return luôn cộng reward thật từ môi trư�
 Sửa action memory có thể đổi trajectory, nên phải đánh giá lại bản tích hợp.
 Không dùng kết quả có shield để mô tả riêng chất lượng Actor hoặc prior.
 
-Chưa nhập đường `--safe-collect`, regularizer RL hoặc script pilot của Tien.
-Kết quả và giới hạn bằng chứng xem [audit](P1_P4_AUDIT.md).
+Bộ 10 mã và bộ 20 mã dùng hai giới hạn bước và mốc mã khác nhau. Đối chiếu [hai giao thức](SAFETY_SHIELD_AND_DEMO_GUIDE.md). Thí nghiệm tách đầu vào 19 chiều dùng mã 42000–42011, hai lần khởi tạo và tối đa 1.000 bước. Số lượt về đích lần lượt là 0/24 khi chỉ dùng trạng thái ẩn, 8/24 khi thêm số đo trực tiếp và 14/24 khi thêm trạng thái ước lượng. Xem [hồ sơ thử nghiệm cũ](archive/P1_P4_AUDIT.md).
+
+## Phát lại và tính lại lệnh
+
+Bản ghi ngày 31/10 trên mã 10000 có 579 bước, trọng số `40f93a39…`, bật hỗ trợ và tiến độ 98,82%. Với cùng đầu vào và lệnh trước, Actor `60b195c` khớp toàn bộ lệnh ở ngưỡng 10⁻⁵. Thay riêng định nghĩa Actor bằng bản `8f9e380` có 50 bước vượt ngưỡng. Lưu cả phiên bản mã khi so sánh hai lần suy luận.
 
 ## Thử giữ hành vi đường thưa khi tinh chỉnh c23
 
@@ -56,7 +52,7 @@ Có thể dùng hai Actor làm mẫu cho cùng một Actor đầu ra. Trên đư
 Lệnh sau dựng một checkpoint thử nghiệm từ hai tệp đặc trưng **tập train** đã thu. Các đường dẫn trong lệnh là ví dụ.
 
 ```bash
-python scripts/refit_c23_throttle.py --base c23.pt \
+python scripts/experiments/brake_probe/refit_c23_throttle.py --base c23.pt \
   --easy-train train_easy.npz --hard-train train_hard.npz \
   --out candidate.pt
 ```

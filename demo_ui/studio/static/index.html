@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>c23 · Phòng mô phỏng</title>
+    <link rel="stylesheet" href="font.css" />
+    <link rel="stylesheet" href="studio.css" />
+    <link rel="icon" href="mark.svg" />
+  </head>
+  <body>
+    <aside id="rail">
+      <div class="brand">
+        <img src="mark.svg" width="37" alt="" />
+        <div><b>c23</b> <span>MetaDrive</span></div>
+      </div>
+      <nav aria-label="Quá trình ra quyết định" id="nav"></nav>
+      <div id="computer"></div>
+    </aside>
+    <main>
+      <header>
+        <button id="menu" aria-label="Mở điều hướng"></button>
+        <h1 id="title"></h1>
+        <div id="source"></div>
+        <button id="overview" hidden class="flat">Sơ đồ tổng quan</button>
+        <div class="arrows">
+          <button id="back" title="Trang trước"></button><button id="next" title="Trang tiếp"></button>
+        </div>
+        <button id="full" title="Toàn màn hình"></button>
+      </header>
+      <div id="stage"></div>
+      <footer id="transport"></footer>
+    </main>
+    <div id="message" role="status" hidden></div>
+    <dialog id="inspect"></dialog>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

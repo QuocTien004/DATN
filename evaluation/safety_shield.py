@@ -13,23 +13,27 @@ import numpy as np
 class AdaptiveTrafficAvoidanceShield:
     """Longitudinal Safe Control & Emergency Collision Shield for MetaDrive."""
 
+    # Historical controller constants, now also the defaults for custom runs.
+    DEFAULT_CORRIDOR_WIDTH = 2.25
+    DEFAULT_TIME_GAP = 0.55
+
     def __init__(
         self,
         *,
         threat_distance: float = 28.0,
         min_gap: float = 5.0,
         max_decel: float = -1.0,
-        corridor_width: float = 2.4,
-        desired_time_gap: float = 1.2,
+        corridor_width: float = DEFAULT_CORRIDOR_WIDTH,
+        desired_time_gap: float = DEFAULT_TIME_GAP,
     ) -> None:
-        # Tien CLI compatibility: these historical options were stored but
-        # never used by its controller. Keep the controller's algorithm intact.
         self.corridor_width = float(corridor_width)
         self.desired_time_gap = float(desired_time_gap)
         self.threat_distance = float(threat_distance)
         self.min_gap = float(min_gap)
         self.max_decel = float(max_decel)
-        if (not np.isfinite([self.threat_distance, self.min_gap, self.max_decel]).all()
+        if (not np.isfinite([self.threat_distance, self.min_gap, self.max_decel,
+                             self.corridor_width, self.desired_time_gap]).all()
+                or self.corridor_width <= 0 or self.desired_time_gap < 0
                 or self.threat_distance <= 0 or self.min_gap <= 0
                 or not -1.0 <= self.max_decel < 0.0):
             raise ValueError('Invalid experimental shield configuration')
@@ -42,6 +46,7 @@ class AdaptiveTrafficAvoidanceShield:
         self,
         base_action: np.ndarray,
         vehicle: Any,
+        *, trace: dict | None = None,
     ) -> tuple[np.ndarray, dict[str, float]]:
         """Apply longitudinal safety shield with anti-stuck and proactive intersection protection."""
         action = np.array(base_action, dtype=np.float32, copy=True)
@@ -53,6 +58,15 @@ class AdaptiveTrafficAvoidanceShield:
             "throttle_override": 0.0,
         }
 
+        # Optional instrumentation only. The default evaluation contract is unchanged.
+        if trace is not None:
+            trace.update(events=[], corridor=self.corridor_width, distance=self.threat_distance,
+                         min_gap=self.min_gap, time_gap=self.desired_time_gap)
+
+        def mark(reason: str, **values):
+            if trace is not None:
+                trace["events"].append(dict(reason=reason, action=action.tolist(), **values))
+
         if vehicle is None:
             return action, diag
 
@@ -63,6 +77,7 @@ class AdaptiveTrafficAvoidanceShield:
         if ego_speed_ms > 4.5 and steer_abs > 0.20:
             max_turn_throttle = max(0.05, 0.35 - (steer_abs - 0.20) * 1.2)
             action[1] = min(float(action[1]), max_turn_throttle)
+            mark("turn", limit=max_turn_throttle)
 
         # 2. Identify intersection / roundabout / T-junction / ramp approach zones
         lane_idx = getattr(vehicle, "lane_index", None)
@@ -126,8 +141,8 @@ class AdaptiveTrafficAvoidanceShield:
 
             is_candidate = False
             eff_dist = max(0.6, dx)
-            # 2. Vehicle directly ahead in ego lane corridor (exact superset of baseline 2.25m)
-            if dx > 0.5 and abs(dy) < 2.25:
+            # 2. Vehicle directly ahead in ego lane corridor (lateral distance in metres)
+            if dx > 0.5 and abs(dy) < self.corridor_width:
                 is_candidate = True
             # 3. Same-direction vehicle in adjacent/merging lane within close proximity or converging (exact superset of baseline)
             elif dx > 0.5 and heading_cos > 0.45:
@@ -160,28 +175,38 @@ class AdaptiveTrafficAvoidanceShield:
         if is_intersection:
             int_max_throttle = float(np.clip(0.10 - (ego_speed_ms - 5.1) * 0.30, -0.25, 0.30))
             action[1] = min(float(action[1]), int_max_throttle)
+            mark("junction", limit=int_max_throttle)
 
+        if trace is not None:
+            trace.update(intersection=is_intersection, speed_ms=ego_speed_ms,
+                         stuck_before=self.stuck_counter, objects=len(objs) if hasattr(objs, "__len__") else None)
+            if threat_obj is not None:
+                trace.update(same_direction=threat_is_same_dir, distance_m=threat_dist,
+                             lateral_m=threat_dy, vx=threat_vx, object_speed=threat_speed_ms)
         if threat_obj is not None:
             diag["threat_detected"] = 1.0
             diag["min_lead_dist"] = threat_dist
 
             safe_buffer = self.min_gap
             if threat_is_same_dir:
-                desired_gap = (safe_buffer + 3.0) + ego_speed_ms * 0.55
+                desired_gap = (safe_buffer + 3.0) + ego_speed_ms * self.desired_time_gap
                 target_speed_ms = max(0.0, threat_vx + (threat_dist - desired_gap) * 0.55)
 
                 if threat_dist < 5.8 and ego_speed_ms > max(0.5, threat_vx - 0.5):
                     action[1] = self.max_decel
                     diag["throttle_override"] = 1.0
+                    mark("lead_stop")
                 elif ego_speed_ms > target_speed_ms:
                     speed_excess = ego_speed_ms - target_speed_ms
                     decel = -min(0.85, max(0.08, speed_excess / 3.0))
                     action[1] = min(float(action[1]), float(decel))
                     diag["throttle_override"] = 1.0
+                    mark("follow", target=target_speed_ms, gap=desired_gap)
             else:
                 if threat_dist <= safe_buffer + 1.5:
                     action[1] = self.max_decel
                     diag["throttle_override"] = 1.0
+                    mark("cross_stop")
                 else:
                     target_speed_ms = max(0.0, (threat_dist - (safe_buffer + 2.5)) * 0.35)
                     if ego_speed_ms > target_speed_ms:
@@ -189,6 +214,7 @@ class AdaptiveTrafficAvoidanceShield:
                         decel = -min(1.0, max(0.15, speed_excess / 2.5))
                         action[1] = min(float(action[1]), float(decel))
                         diag["throttle_override"] = 1.0
+                        mark("cross", target=target_speed_ms)
 
         # 4. Continuous Minimum Cruise Speed Floor & Anti-Gridlock Lateral Bypass
         if (threat_dist > 15.0 or (threat_is_same_dir and threat_dist > 8.5 and threat_vx > 3.5)) and ego_speed_ms < 3.0:
@@ -198,6 +224,7 @@ class AdaptiveTrafficAvoidanceShield:
                 if steer_abs > 0.55:
                     action[0] = float(action[0]) * 0.78
                 diag["throttle_override"] = 1.0
+                mark("floor", minimum=min_throttle)
             self.stuck_counter = 0
         elif ego_speed_ms < 0.5:
             self.stuck_counter += 1
@@ -206,12 +233,14 @@ class AdaptiveTrafficAvoidanceShield:
                 if steer_abs > 0.5:
                     action[0] = float(action[0]) * 0.7
                 diag["throttle_override"] = 1.0
+                mark("restart")
             elif self.stuck_counter > 16 and threat_obj is not None and threat_speed_ms < 0.40:
                 # Deadlock breaker when blocked by a stationary vehicle/cone for >16 steps:
                 # 1) If the stopped object is laterally clear of our bumper (|dy| >= 1.85m and dist > 4.5m), creep past it
                 if abs(threat_dy) >= 1.85 and threat_dist > 4.5:
                     action[1] = 0.26
                     diag["throttle_override"] = 1.0
+                    mark("creep")
                 else:
                     # 2) If a valid adjacent reference lane exists and is clear of the obstacle, steer smoothly into it
                     nav = getattr(vehicle, "navigation", None)
@@ -233,6 +262,7 @@ class AdaptiveTrafficAvoidanceShield:
                             action[0] = float(np.clip(0.5 * float(action[0]) + lane_steer, -0.55, 0.55))
                             action[1] = 0.25
                             diag["throttle_override"] = 1.0
+                            mark("bypass")
         else:
             self.stuck_counter = 0
 

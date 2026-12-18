@@ -72,9 +72,9 @@ class OnlineTrainer:
             from evaluation.safety_shield import AdaptiveTrafficAvoidanceShield
             sc_cfg = shield_cfg or {}
             self.shield = AdaptiveTrafficAvoidanceShield(
-                corridor_width=float(sc_cfg.get("corridor_width", 2.4)),
+                corridor_width=float(sc_cfg.get("corridor_width", AdaptiveTrafficAvoidanceShield.DEFAULT_CORRIDOR_WIDTH)),
                 threat_distance=float(sc_cfg.get("threat_distance", 28.0)),
-                desired_time_gap=float(sc_cfg.get("desired_time_gap", 1.2)),
+                desired_time_gap=float(sc_cfg.get("desired_time_gap", AdaptiveTrafficAvoidanceShield.DEFAULT_TIME_GAP)),
                 min_gap=float(sc_cfg.get("min_gap", 5.0)),
             )
         buffer_cfg = configs.get("train", {}).get("buffer", {})

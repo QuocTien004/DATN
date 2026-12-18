@@ -14,7 +14,7 @@ paths:
 
 buffer:
   sequence_length: 32
-  term_ratio: 0.25          # 25% chuỗi có chứa sự kiện kết thúc/va chạm để Critic học ranh giới nguy hiểm
+  term_ratio: 0.25          # Suất ưu tiên cửa sổ có done. Các lượt rút còn lại dùng toàn bộ cửa sổ.
 
 actor_critic:
   actor_hidden: [512, 512]
@@ -44,6 +44,6 @@ stage3_training:
   actor_lr: 3.0e-4
   batch_size: 8
   burn_in: 5                # Bỏ 5 bước đầu mỗi đoạn cắt để GRU h_t hội tụ ngữ cảnh lịch sử
-  posterior_mode: alternating
-  critic_guided: true
+  posterior_mode: alternating  # 3B dùng alternating, deterministic hoặc stochastic
+  critic_guided: true          # false để so với BC không đặt trọng số ở pha 3B
   critic_temp: 2.0          # Nhiệt độ beta trong w_t = exp((symlog(G_t) - V_psi(s_t)) / beta)
