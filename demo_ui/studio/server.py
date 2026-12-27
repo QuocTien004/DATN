@@ -55,15 +55,22 @@ def first_intervention(reader):
     return None
 
 
+MAIN_CHECKPOINT = "critic_warmup/c23_candidates/c23_seed1_upd2000.pt"
+
+
 def catalog(checkpoints, output):
-    models = files(checkpoints, "*.pt")
-    # Prefer the validation-selected bundle. Keep historical runs selectable.
-    models.sort(key=lambda n: (
-        Path(n).name != "c23_best_val.pt",
-        "warmup_c23.pt" not in n,
-        "c23" not in n,
-        n,
-    ))
+    all_models = files(checkpoints, "*.pt")
+    if MAIN_CHECKPOINT in all_models:
+        models = [MAIN_CHECKPOINT]
+    else:
+        models = all_models
+        # Prefer the validation-selected bundle. Keep historical runs selectable.
+        models.sort(key=lambda n: (
+            Path(n).name != "c23_best_val.pt",
+            "warmup_c23.pt" not in n,
+            "c23" not in n,
+            n,
+        ))
     return dict(
         models=models,
         sensors=SENSORS,

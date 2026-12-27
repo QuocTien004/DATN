@@ -94,7 +94,7 @@ function setup() {
  <div class="fields checkfields">${field('checkpoint', 'Checkpoint Actor–Critic', `<select id="checkpoint" required>${c.models?.length ? options(c.models, cfg.checkpoint) : '<option value="">Chưa có checkpoint</option>'}</select>`)}
  ${field('device', 'Thiết bị', `<select id="device"><option value="cpu">CPU</option><option value="cuda" ${cfg.device === 'cuda' ? 'selected' : ''} ${health && !health.cuda ? 'disabled' : ''}>CUDA</option></select>`)}</div>
  <div class="fields">${toggle('shield', 'Safety Shield')}${toggle('record', 'Lưu hành trình')}</div>
- <details id="advanced"><summary>Thiết lập nâng cao</summary><div class="fields thirds">
+ <details id="advanced"><summary>Thiết lập thêm</summary><div class="fields thirds">
  ${field('horizon', 'Giới hạn bước', numeric('horizon', 1, 5000))}${field('repeat', 'Nhịp mỗi lệnh', numeric('repeat', 1, 20))}${field('rng', 'Seed hệ thống', numeric('rng', 0, 2147483647))}</div>
  ${field('wm', 'World Model rời · chỉ dùng khi checkpoint thiếu WM', `<select id="wm"><option value="">Đã nhúng trong checkpoint</option>${options(c.models || [], cfg.wm)}</select>`)}
  </details></fieldset></form>
@@ -411,5 +411,10 @@ async function start() {
   await navigate();
   poll();
 }
-window.addEventListener('unhandledrejection', (e) => message(e.reason.message || String(e.reason), true));
+window.addEventListener('unhandledrejection', (e) => {
+  const stack = String(e.reason?.stack || '');
+  if (/(chrome|moz|edge|safari)-extension:\/\//i.test(stack)) return;
+  if (stack && /https?:\/\//i.test(stack) && !stack.includes(location.origin)) return;
+  message(e.reason?.message || String(e.reason), true);
+});
 start();

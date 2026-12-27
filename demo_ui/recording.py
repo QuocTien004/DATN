@@ -44,10 +44,19 @@ def sha256(path):
 
 def write_json(path, data):
     path = Path(path)
+    payload = json.dumps(json_safe(data), ensure_ascii=False, indent=2, allow_nan=False)
     temporary = path.with_suffix(path.suffix + '.tmp')
-    temporary.write_text(json.dumps(json_safe(data), ensure_ascii=False, indent=2,
-                                    allow_nan=False), encoding='utf-8')
-    os.replace(temporary, path)
+    temporary.write_text(payload, encoding='utf-8')
+    for attempt in range(6):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            if attempt < 5:
+                time.sleep(0.02 * (attempt + 1))
+    # Fallback on Windows when an external scanner briefly locks target replace
+    path.write_text(payload, encoding='utf-8')
+    temporary.unlink(missing_ok=True)
 
 
 def contained(root, name):
